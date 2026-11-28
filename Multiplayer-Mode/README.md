@@ -37,21 +37,29 @@ the single-player site on 5000. Set `PORT` to change it.
 
 ## Playing with others
 
-1. Enter your name and click **Create room**. You get a five-letter code.
-2. Friends on the same Wi-Fi open the invite link shown in the room
-   (`http://<your PC's IP>:5001/?room=CODE`) or type the code. If their
-   browser can't connect, allow Python through Windows Firewall for private
-   networks.
-3. The host picks the opponents:
-   - **Players only (PvP)**: humans only, at least two players. The host
-     sets the table size (2 to 10 seats) with **Seats − / +**. The same
-     control is in the table's top bar during the game. Seats can be added
-     at any time and go to whoever is waiting. An empty seat can be removed
-     between hands.
-   - **Fill seats with AI (PvE)**: a 6-seat table where AI players (Easy /
-     Medium / Hard) take every empty seat, so you can also play alone or
+1. The site opens on the front page. Click **PLAY** (Stats and Leaderboard
+   show your results and the standings).
+2. Enter your name and click **Create room**. You get a five-letter code.
+3. Friends on the same Wi-Fi open the invite link shown in the room
+   (`http://<your PC's IP>:5001/?room=CODE`, which skips the front page) or
+   type the code. If their browser can't connect, allow Python through
+   Windows Firewall for private networks.
+4. The host sets up the table. The seats sit around a small table; the host
+   can click **+ Add AI** on an open seat to seat an AI player there, and
+   **×** to take one out again (before the game starts).
+   - **Players only (PvP)**: at least two players, people or AI players the
+     host added. If the host has filled every seat, a friend who joins before
+     the game takes an AI player's seat.
+   - **Fill seats with AI (PvE)**: AI players (Easy / Medium / Hard) take
+     every empty seat when the game starts, so you can also play alone or
      with one friend.
-4. The host clicks **Start game**.
+   - In both modes the host sets the table size (2 to 10 seats) with
+     **Seats − / +**. The same control is in the table's top bar during the
+     game. Seats can be added at any time and go to whoever is waiting (in
+     PvE, otherwise to an AI player at the next hand). An empty seat can be
+     removed between hands. There are ten AI players, so a ten-seat PvE table
+     fills up.
+5. The host clicks **Start game**.
 
 **Testing alone:** open the invite link in a second browser tab. Each tab
 is a separate player. A reload keeps your seat.
@@ -62,9 +70,9 @@ is a separate player. A reload keeps your seat.
 - You have 30 seconds per decision. When time runs out you check if that
   is free, otherwise you fold. Players who disconnect or leave get 4 seconds.
 - The next hand starts 6 seconds after the last one ends.
-- People who join mid-game sit down at the next hand. In PvE they take an
-  AI player's seat (preferring one that is out of chips). If the table is
-  full they wait for a seat.
+- People who join mid-game sit down at the next hand. If no seat is open
+  they take an AI player's seat (preferring one that is out of chips); if
+  the table is full of people they wait for a seat.
 - Out of chips? Click **Rebuy $200**. If only one player has chips left,
   the game pauses until someone rebuys, someone joins, or the host resets
   everyone's chips.
@@ -109,11 +117,26 @@ running after the server stops, so restarting the server keeps the same
 link; the link changes only when ngrok itself restarts. Visitors see
 ngrok's one-time warning page first; they click **Visit Site**.
 
+### Look
+
+Everything is pixel art. The front page (`static/hero.css`, `hero.js`) has
+"LEARN & PLAY" in Press Start 2P over a dithered red velvet, a roulette
+wheel on a felt table drawn pixel by pixel on a low-resolution canvas, and
+arcade buttons. The lobby, room panel and loading screen use the same look
+(`static/pixel-theme.css` and `pixel-theme.js`, loaded after the other
+stylesheets): the room panel puts the seats around a small pixel table with
+the room code and settings in a sidebar. Cards are a classic deck redrawn as
+pixel art (`static/cards-pixel/`, from Byron Knoll's public-domain Vector
+Playing Cards; see `SOURCE.txt` there), and `static/art/pixel-cards/` holds
+the aces on the front page and loading screen.
+
 ### Art
 
 The pixel art comes from the team repo (`aisutd/pokerpilot`, `main`):
-player portraits from `Assets/Profiles/PlayerImages/P1`-`P10`, and chips,
-the button icons and the table from `chip_table_images`. The table screen
+player portraits from `Assets/Profiles/PlayerImages/P1`-`P10`, and chips
+and the button icons from `chip_table_images`. The table (`static/art/table.jpg`,
+a red felt table with a neon gold rim, and `felt.jpg`, the plain felt
+inside it for phones) is newer art in the same 1024 x 559 layout. The table screen
 is laid out like the mock-up in that folder: on wide screens the whole
 screen is the table art, with crowned name plates, cards standing above
 them, your plate bottom left with your cards in a lit box in the middle,
@@ -130,11 +153,15 @@ size shortcuts, player stats) are remembered in the browser.
 The originals have a checkerboard painted in where they should be
 transparent, so `tools/make_art.py` cuts the portraits out and slices the
 chip sheet into `static/art`. To rebuild it, copy those two folders from
-the team repo into one folder, then run (needs Pillow):
+the team repo into one folder, then run (needs Pillow), passing the current
+`static/art/table.jpg` as the table image so the newer table is kept:
 
 ```bash
-python tools/make_art.py <folder with Assets/ and chip_table_images/> static/art
+python tools/make_art.py <folder with Assets/ and chip_table_images/> static/art <copy of static/art/table.jpg>
 ```
+
+(Run without it, the script writes the older table from `chip_table_images`;
+its `felt.jpg` crop is also slightly different from the current one.)
 
 ## Project layout
 
@@ -142,8 +169,9 @@ python tools/make_art.py <folder with Assets/ and chip_table_images/> static/art
 app.py            Flask server: room HTTP API, the /ws WebSocket, /chat/ and /chat-ws
 engine/room.py    Rooms: seating, turn clocks, AI turns, per-player views
 engine/bots.py    AI players (copied from PokerPilot-Website)
-static/           Lobby, waiting room and table (no build step)
-static/art/       Portraits, chips, felt and icon (built by tools/make_art.py)
+static/           Front page, lobby, waiting room and table (no build step)
+static/art/       Portraits, chips, table, felt and icons (tools/make_art.py)
+static/cards-pixel/  Card faces and back as pixel art
 client/           Chat box UI (React + Vite; built into client/dist)
 chat-api/         Chat server: Node.js WebSocket relay on port 3000
 tests/            Room tests:  python -W error::UserWarning -m unittest tests.test_room
@@ -160,7 +188,8 @@ opens `ws://host/ws?code=...&token=...` and sends JSON commands:
 | Message | Who |
 |---------|-----|
 | `{"type": "settings", "mode": "pvp\|pve", "difficulty": "easy\|medium\|hard"}` | host, before start |
-| `{"type": "seats", "count": 4}` | host, PvP only (2-10) |
+| `{"type": "seats", "count": 4}` | host (2-10) |
+| `{"type": "add_ai", "seat": 2}` / `{"type": "remove_ai", "seat": 2}` | host, before start |
 | `{"type": "start"}` | host |
 | `{"type": "action", "action": "fold\|check_call\|raise", "amount": 4500}` | player to act (amount in cents) |
 | `{"type": "rebuy"}` | a player out of chips |

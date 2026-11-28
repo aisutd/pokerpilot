@@ -1,0 +1,252 @@
+/* ===================================================================
+   FRONT PAGE (#hero) - pixel art, shown before the lobby
+   Matches the pixel table: flat fills, square corners with notched
+   outlines, zero-blur offset shadows, Press Start 2P for the title and
+   Jersey 15 (the table's font) for everything else. The velvet behind
+   it is #pixbg (pixel-theme.js). Every rule is scoped to #hero.
+   =================================================================== */
+
+#hero {
+  --edge: #1c0407; --panel: #2a080c; --panel2: #3b0b11; --line: #5e1a1f;
+  --text: #fff4dc; --muted: #d8aaa0; --gold: #f2b433; --gold-hi: #ffe58a; --gold-lo: #a86e12; --gold-l: #ffd95e; --ink-d: #3a1206;
+  --win: #bf8a1e; --loss: #d9507a;
+  --pixel: "Jersey 15", Inter, system-ui, sans-serif; --arcade: "Press Start 2P", "Jersey 15", monospace;
+  --dock-space: 20px;
+  position: fixed; inset: 0; z-index: 1;
+  overflow-y: auto; overflow-x: hidden;
+  padding-bottom: var(--dock-space);
+  font-family: var(--pixel); color: var(--text); -webkit-font-smoothing: none; font-variant-numeric: normal;
+  animation: hero-in .3s steps(3);
+}
+@keyframes hero-in { from { opacity: 0; } }
+#hero, #hero * { box-sizing: border-box; margin: 0; padding: 0; }
+#hero button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+#hero img, #hero canvas { image-rendering: pixelated; }
+#hero :focus-visible { outline: 2px solid var(--text); outline-offset: 4px; border-radius: 0; }
+#hero .pf:focus-visible { outline-offset: calc(var(--b) * 2 + 4px); }
+#hero .label { font: 400 18px/1 var(--pixel); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* parallax (hero.js sets --mx / --my), snapped to a 4px grid so layers step instead of gliding */
+#hero .px { transform: translate3d(round(calc(var(--mx, 0) * var(--d, 0) * 1px), 4px), round(calc(var(--my, 0) * var(--d, 0) * 1px), 4px), 0); }
+
+/* Pixel frame. A notched ring (--ring-t top/left, --ring-b bottom/right) inside
+   a stepped outer edge, an inset bevel and a hard shadow offset by --s. All
+   box-shadows, so nothing changes layout; leave ~2*--b around it. */
+#hero .pf {
+  --b: 4px; --bv: var(--b); --s: 6px; --ring: var(--gold); --ring-t: var(--ring); --ring-b: var(--ring); --edge-c: var(--edge);
+  --f: var(--panel); --hi: #4e1219; --lo: #170306; --sh: #000;
+  position: relative; border: 0; border-radius: 0; background: var(--f);
+  box-shadow:
+    inset var(--bv) var(--bv) 0 var(--hi), inset calc(var(--bv) * -1) calc(var(--bv) * -1) 0 var(--lo),
+    0 calc(var(--b) * -1) 0 var(--ring-t), calc(var(--b) * -1) 0 0 var(--ring-t), 0 var(--b) 0 var(--ring-b), var(--b) 0 0 var(--ring-b),
+    0 calc(var(--b) * -2) 0 var(--edge-c), 0 calc(var(--b) * 2) 0 var(--edge-c), calc(var(--b) * -2) 0 0 var(--edge-c), calc(var(--b) * 2) 0 0 var(--edge-c),
+    calc(var(--b) * -1) calc(var(--b) * -1) 0 var(--edge-c), var(--b) calc(var(--b) * -1) 0 var(--edge-c),
+    calc(var(--b) * -1) var(--b) 0 var(--edge-c), var(--b) var(--b) 0 var(--edge-c),
+    var(--s) calc(var(--s) + var(--b) * 2) 0 var(--sh), calc(var(--s) + var(--b) * 2) var(--s) 0 var(--sh),
+    calc(var(--s) + var(--b)) calc(var(--s) + var(--b)) 0 var(--sh);
+}
+/* Arcade buttons: hover sinks halfway into the shadow, press sinks all the way. */
+#hero .pbtn { --s0: 4px; --s: var(--s0); cursor: pointer; transform: translate(0, 0); }
+@media (hover: hover) {
+  #hero .pbtn:hover:not(:disabled) { --s: calc(var(--s0) / 2); transform: translate(calc(var(--s0) / 2), calc(var(--s0) / 2)); }
+}
+#hero .pbtn:active:not(:disabled), #hero .pbtn.press { --s: 0px; transform: translate(var(--s0), var(--s0)); }
+
+#hero .hero {
+  min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(8px, 1.8vh, 20px) clamp(24px, 3vw, 48px); padding: clamp(14px, 3vh, 30px) clamp(20px, 4vw, 64px) 10px;
+}
+#hero .brand { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; min-height: 44px; }
+#hero .logo { display: block; width: 33px; height: 33px; flex: none; }
+#hero .logo svg { display: block; width: 100%; height: 100%; }
+#hero .wm { font: 400 16px/1 var(--arcade); letter-spacing: .12em; color: var(--text); text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+#hero .wm em { font-style: normal; color: var(--gold-l); }
+/* who is signed in, and Log out (top right) */
+#hero .account { margin-left: auto; display: flex; align-items: center; gap: 16px; min-width: 0; color: var(--muted); font: 400 20px/1 var(--pixel); letter-spacing: .04em; }
+#hero .account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hero .acct-btn {
+  --b: 2px; --bv: 2px; --s0: 3px; --ring: var(--edge); --edge-c: var(--gold-lo); --f: var(--panel2); --hi: var(--line); --lo: var(--edge);
+  flex: none; padding: 6px 12px 7px; color: var(--gold-l); font: 400 18px/1 var(--pixel); letter-spacing: .06em;
+}
+@media (hover: hover) { #hero .acct-btn:hover { --f: #4a0f16; color: var(--text); } }
+
+#hero .copy { align-self: center; position: relative; z-index: 2; min-width: 0; }
+#hero .kicker { font: 400 16px/1.5 var(--arcade); letter-spacing: .3em; color: #d79b38; margin-bottom: 24px; text-shadow: 2px 2px 0 #000; }
+#hero .title {
+  font-family: var(--arcade); font-weight: 400; line-height: 1; letter-spacing: 0; word-spacing: -.25em;
+  font-size: clamp(40px, min(6vw, 11vh), 128px); font-size: round(down, clamp(40px, min(6vw, 11vh), 128px), 8px);
+}
+#hero .title span { display: block; width: fit-content; padding: 0 .125em .125em 0; }
+#hero .title .t-gold { margin-top: .25em; }
+/* banded fills with hard stops on the font's 8-pixel grid, plus a stepped extrusion */
+#hero .t-silver {
+  background: linear-gradient(180deg, #fff 0 37.5%, #d3d7e0 37.5% 62.5%, #959cab 62.5%) 0 0 / 100% 1em no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 .125em 0 #474c5a) drop-shadow(.125em .125em 0 #000);
+}
+#hero .t-gold {
+  background: linear-gradient(90deg, transparent 0 44%, #fffbe6 44% 47.5%, transparent 47.5% 50%, #fffbe6 50% 51.5%, transparent 51.5%) 160% 0 / 260% 1em no-repeat,
+    linear-gradient(180deg, #ffe58a 0 37.5%, #f2b433 37.5% 62.5%, #c98a12 62.5%) 0 0 / 100% 1em no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 .125em 0 #6b3d0a) drop-shadow(.125em .125em 0 #000);
+  animation: hero-shine 7s steps(1) infinite;
+}
+/* the light sweep jumps across in 12 frames, like a sprite */
+@keyframes hero-shine {
+  0%, 76% { background-position: 160% 0, 0 0; } 78% { background-position: 140% 0, 0 0; } 80% { background-position: 120% 0, 0 0; } 82% { background-position: 100% 0, 0 0; }
+  84% { background-position: 80% 0, 0 0; } 86% { background-position: 60% 0, 0 0; } 88% { background-position: 40% 0, 0 0; } 90% { background-position: 20% 0, 0 0; }
+  92% { background-position: 0% 0, 0 0; } 94% { background-position: -20% 0, 0 0; } 96% { background-position: -40% 0, 0 0; } 98%, 100% { background-position: -60% 0, 0 0; }
+}
+#hero .lead { margin-top: 28px; max-width: 25em; font: 400 clamp(20px, 1.6vw, 26px)/1.3 var(--pixel); letter-spacing: .03em; color: var(--muted); text-shadow: 2px 2px 0 #000; }
+
+/* a pixel window holding a felt table with the roulette wheel */
+#hero .wheel-zone { position: relative; display: grid; place-items: center; min-height: 0; container-type: size; }
+#hero .pwin {
+  --b: 4px; --s: 8px; --ring-t: var(--gold-l); --ring-b: #c98a12; --bv: 0px; --f: #170405;
+  display: flex; flex-direction: column;
+  width: min(calc(100cqw - 32px), calc((100cqh - 88px) * 16 / 11), 820px);
+  width: round(down, min(calc(100cqw - 32px), calc((100cqh - 88px) * 16 / 11), 820px), 4px);
+}
+#hero .pwin-bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px 0 12px; flex: none; background: var(--panel2); box-shadow: inset 0 -4px 0 var(--edge), inset 0 4px 0 var(--line); }
+#hero .pwin-ico { display: block; color: var(--gold-l); flex: none; }
+#hero .pwin-ico svg { display: block; }
+#hero .pwin-t { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden; }
+#hero .pwin-t .label { font-size: 18px; }
+#hero #optTag { font: 400 26px/1 var(--pixel); letter-spacing: .14em; color: var(--gold-l); text-shadow: 2px 2px 0 #000; }
+#hero .pwin-btns { margin-left: auto; display: flex; gap: 6px; flex: none; }
+#hero .pwin-btns i { width: 14px; height: 14px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--gold-lo); }
+#hero .pwin-btns i:last-child { background: var(--gold-lo); box-shadow: inset 0 0 0 2px var(--gold-lo), inset 0 0 0 4px var(--panel); }
+#hero .pwin-view { position: relative; aspect-ratio: 16 / 11; display: grid; place-items: center; overflow: hidden; background: #170405; }
+#hero .scene { --P: 3px; position: relative; flex: none; }
+#hero .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#hero .aces { position: absolute; left: calc(var(--ax, 8) * var(--P)); top: calc(var(--ay, 8) * var(--P)); width: calc(51 * var(--P)); height: calc(59 * var(--P)); pointer-events: none; }
+/* card sprites: native 33x45 art scaled by whole pixels, a 1-pixel dark outline and a hard drop shadow */
+#hero .ace {
+  position: absolute; width: calc(33 * var(--P)); height: calc(45 * var(--P));
+  filter: drop-shadow(var(--P) 0 0 var(--edge)) drop-shadow(calc(var(--P) * -1) 0 0 var(--edge)) drop-shadow(0 var(--P) 0 var(--edge)) drop-shadow(0 calc(var(--P) * -1) 0 var(--edge)) drop-shadow(calc(var(--P) * 2) calc(var(--P) * 2) 0 #2a0408);
+}
+#hero .ace.h { left: calc(18 * var(--P)); top: 0; animation: hero-bob 3.2s steps(1) infinite; }
+#hero .ace.s { left: 0; top: calc(14 * var(--P)); animation: hero-bob 2.6s steps(1) -1.3s infinite; }
+@keyframes hero-bob { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(calc(var(--P) * -1)); } 50% { transform: translateY(calc(var(--P) * -2)); } }
+
+/* menu: PLAY is the arcade CTA; the selected option gets a bright edge and a bouncing cursor */
+#hero .menu { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 0 8px; }
+#hero .menu-row { display: flex; align-items: center; gap: clamp(22px, 2.4vw, 34px); width: 100%; justify-content: center; }
+#hero .mcards { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); gap: clamp(26px, 2.4vw, 36px); flex: 0 1 auto; }
+#hero .mcard {
+  --b: 4px; --s0: 6px; --ring: var(--edge); --edge-c: var(--line); --f: var(--panel2); --hi: #5e1a1f; --lo: var(--edge);
+  height: clamp(76px, 12vh, 104px); display: flex; align-items: center; gap: 14px; padding: 0 14px; text-align: left; color: var(--text);
+}
+#hero .mcard .mi { width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: var(--edge); box-shadow: inset 0 0 0 2px var(--gold-lo); color: var(--gold); }
+#hero .mcard .mi svg { display: block; }
+#hero .mcard .mt { min-width: 0; }
+#hero .mcard strong { display: block; font: 400 28px/1 var(--pixel); letter-spacing: .08em; text-shadow: 2px 2px 0 #000; }
+#hero .mcard small { display: block; margin-top: 4px; font: 400 18px/1.05 var(--pixel); letter-spacing: .02em; color: var(--muted); }
+#hero .mcard.cta { --f: var(--gold); --hi: var(--gold-hi); --lo: var(--gold-lo); --edge-c: #6b4210; color: var(--ink-d); }
+#hero .mcard.cta strong { font-size: 34px; letter-spacing: .12em; text-shadow: 2px 2px 0 var(--gold-hi); }
+#hero .mcard.cta small { color: #6b3a0c; }
+#hero .mcard.cta .mi { background: var(--ink-d); color: var(--gold-l); box-shadow: inset 0 0 0 2px #6b4210; }
+#hero .mcard.sel { --edge-c: var(--gold-l); }
+#hero .mcard.sel:not(.cta) strong { color: var(--gold-l); }
+#hero .mcard.sel:not(.cta) .mi { background: var(--gold); color: var(--ink-d); box-shadow: inset 0 0 0 2px var(--gold-hi); }
+@media (hover: hover) {
+  #hero .mcard:not(.cta):hover { --f: #4a0f16; }
+  #hero .mcard.cta:hover { --f: #ffc23a; }
+}
+#hero .cur { position: absolute; left: 50%; top: -28px; margin-left: -11px; color: var(--gold-l); visibility: hidden; filter: drop-shadow(2px 2px 0 #000); }
+#hero .cur svg { display: block; }
+#hero .mcard.sel .cur { visibility: visible; animation: hero-cur .9s steps(1) infinite; }
+@keyframes hero-cur { 50% { transform: translateY(-4px); } }
+#hero .arrow {
+  --b: 3px; --s0: 4px; --ring: var(--edge); --edge-c: var(--gold-lo); --f: var(--panel2); --hi: #5e1a1f; --lo: var(--edge);
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--gold-l);
+}
+#hero .arrow svg { display: block; }
+@media (hover: hover) { #hero .arrow:hover { --f: #4a0f16; } }
+#hero .menu-sub { font: 400 20px/1.2 var(--pixel); letter-spacing: .04em; color: var(--muted); min-height: 1.2em; }
+
+/* Stats / Leaderboard: pixel windows over a dithered (checkerboard) scrim */
+#hero .scrim {
+  position: fixed; inset: 0; z-index: 39; background: conic-gradient(#0a0203 0 25%, transparent 0 50%, #0a0203 0 75%, transparent 0) 0 0 / 8px 8px;
+  opacity: 0; visibility: hidden; transition: opacity .2s steps(2), visibility 0s linear .2s;
+}
+#hero .scrim.on { opacity: 1; visibility: visible; transition: opacity .2s steps(2); }
+#hero .sheet {
+  --b: 4px; --bv: 0px; --s: 8px; --ring-t: var(--gold-l); --ring-b: #c98a12; --f: var(--panel);
+  position: fixed; left: 0; right: 0; margin: 0 auto; bottom: calc(var(--dock-space) + 12px); z-index: 40; width: min(780px, calc(100% - 48px));
+  max-height: calc(100% - var(--dock-space) - 64px); overflow: auto; padding: 0 0 22px;
+  transform: translateY(calc(100% + 160px)); visibility: hidden; transition: transform .3s steps(5), visibility 0s linear .3s;
+}
+#hero .sheet.open { transform: none; visibility: visible; transition: transform .3s steps(5), visibility 0s; }
+#hero .sheet-h {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; margin-bottom: 20px;
+  background: var(--panel2); box-shadow: inset 0 -4px 0 var(--edge), inset 0 4px 0 var(--line);
+}
+#hero .sheet-h h2 { font: 400 24px/1 var(--arcade); color: var(--gold-l); text-shadow: 3px 3px 0 #000; }
+#hero .xbtn {
+  --b: 2px; --bv: 2px; --s0: 3px; --ring: var(--edge); --edge-c: var(--gold-lo); --f: var(--panel); --hi: #5e1a1f; --lo: var(--edge);
+  margin-left: auto; width: 36px; height: 36px; flex: none; display: grid; place-items: center; color: var(--gold-l);
+}
+#hero .xbtn svg { display: block; }
+#hero .sheet > :not(.sheet-h) { margin-left: 22px; margin-right: 22px; }
+#hero .tile { border: 0; border-radius: 0; background: var(--edge); box-shadow: 0 0 0 2px var(--line), 4px 4px 0 2px #000; }
+#hero .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+#hero .stat { padding: 12px 14px; }
+#hero .stat b { display: block; margin-top: 8px; font: 400 34px/1 var(--pixel); letter-spacing: .02em; }
+#hero .w { color: var(--win); }
+#hero .l { color: var(--loss); }
+#hero .sheet-note { margin-top: 20px; font: 400 18px/1.2 var(--pixel); letter-spacing: .02em; color: var(--muted); }
+#hero .lb { list-style: none; display: grid; gap: 14px; }
+#hero .lb li { display: grid; grid-template-columns: 60px 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 8px 14px; }
+#hero .lb .rk { font: 400 16px/1 var(--arcade); color: var(--muted); }
+#hero .lb li.top .rk { color: var(--gold-l); }
+#hero .lb .nm { font: 400 22px/1.05 var(--pixel); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hero .lb .nm small { display: block; color: var(--muted); font-size: 16px; }
+#hero .lb .amt { font: 400 24px/1 var(--pixel); color: var(--win); }
+#hero .lb .amt.l { color: var(--loss); }
+#hero .lb li.me { justify-self: stretch; background: var(--panel2); box-shadow: 0 0 0 2px var(--gold-l), 4px 4px 0 2px #000; }
+#hero .lb .gap { padding: 0 14px; color: var(--muted); font: 400 22px/1 var(--pixel); letter-spacing: .3em; }
+/* square initials badge (the leaderboard has no portraits) */
+#hero .av {
+  position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+  background: hsl(var(--h) 40% 30%); box-shadow: 0 0 0 2px var(--edge), 0 0 0 4px var(--gold-lo);
+  color: #fff; font: 400 18px/1 var(--pixel);
+}
+
+/* ------------------------------------------------------ responsive */
+@media (max-width: 1100px) {
+  #hero .mcard small { display: none; }
+}
+@media (max-width: 760px) {
+  #hero { --dock-space: 16px; }
+  #hero .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(250px, 1fr) auto; gap: 12px; padding: 14px 16px 6px; }
+  #hero .brand { gap: 8px; min-height: 34px; }
+  #hero .logo { width: 22px; height: 22px; }
+  #hero .wm { letter-spacing: 0; }
+  #hero .account { gap: 10px; font-size: 18px; }
+  #hero .account span { display: none; }
+  #hero .acct-btn { font-size: 16px; padding: 5px 8px 6px; }
+  #hero .kicker { font-size: 8px; letter-spacing: .3em; margin-bottom: 12px; }
+  #hero .title { font-size: clamp(32px, 12.4vw, 64px); font-size: round(down, clamp(32px, 12.4vw, 64px), 8px); }
+  #hero .lead { margin-top: 16px; font-size: 18px; }
+  #hero .pwin-bar { height: 34px; }
+  #hero .pwin-t .label { font-size: 16px; }
+  #hero #optTag { font-size: 22px; }
+  #hero .menu { padding-top: 20px; gap: 10px; }
+  #hero .menu-row .arrow { display: none; }
+  #hero .mcards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; width: 100%; }
+  #hero .mcard { --b: 3px; --s0: 4px; height: 84px; flex-direction: column; justify-content: center; gap: 6px; padding: 0 4px; text-align: center; }
+  #hero .mcard .mi { width: 32px; height: 32px; }
+  #hero .mcard strong { font-size: 18px; letter-spacing: .04em; }
+  #hero .mcard.cta strong { font-size: 24px; letter-spacing: .08em; }
+  #hero .menu-sub { font-size: 18px; }
+  #hero .sheet { width: calc(100% - 32px); }
+  #hero .sheet > :not(.sheet-h) { margin-left: 16px; margin-right: 16px; }
+  #hero .sheet-h h2 { font-size: 16px; }
+  #hero .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #hero .lb li { grid-template-columns: 40px 36px minmax(0, 1fr) auto; gap: 10px; padding: 8px 10px; }
+  #hero .lb .rk { font: 400 22px/1 var(--pixel); }
+}
+@media (max-height: 700px) and (min-width: 761px) {
+  #hero .lead { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hero, #hero *, #hero *::before, #hero *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .12s !important; }
+}

@@ -202,8 +202,84 @@ class RoomTest(unittest.TestCase):
         room.update_settings(tokens[0], 'pve', 'easy')
         self.assertEqual(len(room.seats), SEAT_COUNT)
 
+        room.resize(tokens[0], 4)  # PvE tables can change size too
+        self.assertEqual(len(room.seats), 4)
+        room.start_game(tokens[0])
+        self.assertEqual(sum(1 for seat in room.seats if seat.bot is not None), 1)
+
+    def test_pve_table_can_fill_ten_seats(self) -> None:
+        room, tokens, sockets = make_room(['Ann'], 'pve')
+        room.resize(tokens[0], MAX_SEATS)
+        room.start_game(tokens[0])
+        self.assertNotIn(None, room.seats)
+        self.assertEqual(len({seat.name for seat in room.seats}), MAX_SEATS)
+        self.assertEqual(len({seat.portrait for seat in room.seats}), MAX_SEATS)
+        self.play(room, tokens, sockets, hands=4, seed=9)
+
+    def test_host_adds_and_removes_ai_players(self) -> None:
+        room, tokens, sockets = make_room(['Ann'])
+        room.add_ai(tokens[0], 3)
+        bot = room.seats[3]
+        self.assertIsNotNone(bot.bot)
+        self.assertEqual(sockets[tokens[0]].last['room']['seats'][3]['kind'], 'bot')
+        self.assertNotEqual(bot.portrait, room.seats[0].portrait)
+        room.add_ai(tokens[0], 4)
+        self.assertNotEqual(room.seats[4].name, bot.name)
+
+        for seat in (0, 3, 9, -1, True, '1', None):
+            with self.subTest(seat=seat), self.assertRaises(GameError):
+                room.add_ai(tokens[0], seat)  # taken, or not a seat
+
+        bob = room.join('Bob')
+        sockets[bob] = FakeSocket()
+        room.connect(bob, sockets[bob])
+
         with self.assertRaises(GameError):
-            room.resize(tokens[0], 4)
+            room.add_ai(bob, 5)  # not the host
+
+        with self.assertRaises(GameError):
+            room.remove_ai(bob, 3)
+
+        with self.assertRaises(GameError):
+            room.remove_ai(tokens[0], 0)  # a person, not an AI player
+
+        room.remove_ai(tokens[0], 4)
+        self.assertIsNone(room.seats[4])
+
+        # A PvP game can start with AI players, and keeps them.
+        room.start_game(tokens[0])
+        self.assertEqual(sum(1 for seat in room.seats if seat is not None and seat.bot is not None), 1)
+
+        with self.assertRaises(GameError):
+            room.add_ai(tokens[0], 4)  # only before the game
+
+        with self.assertRaises(GameError):
+            room.remove_ai(tokens[0], 3)
+
+        self.play(room, [tokens[0], bob], sockets, hands=3, seed=10)
+
+    def test_people_take_ai_seats_when_the_table_is_full(self) -> None:
+        room, tokens, _ = make_room(['Ann'])
+        room.resize(tokens[0], 2)
+        room.add_ai(tokens[0], 1)
+        bob = room.join('Bob')  # before the game: takes the AI player's seat
+        self.assertEqual(room.players[bob].seat, 1)
+        self.assertIsNone(room.seats[1].bot)
+
+        room, tokens, _ = make_room(['Ann'])
+        room.resize(tokens[0], 2)
+        room.add_ai(tokens[0], 1)
+        room.start_game(tokens[0])
+        cy = room.join('Cy')  # mid-game: waits, then replaces the AI player
+        self.assertIsNone(room.players[cy].seat)
+        rng = random.Random(11)
+
+        while room.hand_number < 2:
+            token = actor_token(room)
+            random_move(room, token, rng) if token else room.run_pending()
+
+        self.assertEqual(room.players[cy].seat, 1)
+        self.assertIn(1, room.order)
 
     def test_seats_change_mid_game(self) -> None:
         room, tokens, sockets = make_room(['Ann', 'Bob', 'Cy'])

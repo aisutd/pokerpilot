@@ -161,7 +161,7 @@ function closeLeaderboard() {
 }
 
 function showScreen(name) {
-  for (const id of ['lobby', 'loading', 'game']) $(id).hidden = id !== name;
+  for (const id of ['hero', 'lobby', 'loading', 'game']) $(id).hidden = id !== name;
   if (name !== 'game') $('game-over').hidden = true;
 }
 
@@ -812,15 +812,15 @@ function renderRoom(message) {
   $('start-game').hidden = !you.host;
   $('start-game').disabled = !canStart;
   if (!you.host) $('start-hint').textContent = `Waiting for ${room.host} to start the game…`;
-  else if (!canStart) $('start-hint').textContent = 'PvP needs at least two players. Share the code, or switch to PvE.';
+  else if (!canStart) $('start-hint').textContent = 'PvP needs at least two players. Share the code, or add AI players.';
   else $('start-hint').textContent = '';
 }
 
 function renderStepper(el, room, you, canRemove) {
-  // PvP only: the host opens or closes seats; removing needs an empty one.
+  // The host opens or closes seats (in either mode); removing needs an empty one.
   const count = room.seats.length;
   const open = room.seats.filter((member) => !member).length;
-  el.hidden = room.mode !== 'pvp' || (!you.host && el.id === 'game-seat-stepper');
+  el.hidden = !you.host && el.id === 'game-seat-stepper';
   el.querySelector('.seat-count').textContent = count;
   el.querySelector('[data-seats="-1"]').disabled = !you.host || !canRemove || !open || count <= room.min_seats;
   el.querySelector('[data-seats="1"]').disabled = !you.host || count >= room.max_seats;
@@ -835,8 +835,8 @@ function suitGlyph(suit) {
   return Object.assign(document.createElement('i'), { textContent: SUITS[suit] });
 }
 
-// Card faces come from the team's deck (Assets/Cards/deck.svg, served at
-// /cards/deck.svg); backs are the gold ones from the table mock-up (style.css).
+// Card faces are a classic deck as pixel art (static/cards-pixel/, one PNG
+// per card); backs are the gold back as pixel art (pixel-theme.css).
 function cardElement(code, mini) {
   const el = document.createElement('div');
   el.className = mini ? 'card mini' : 'card';
@@ -854,7 +854,7 @@ function cardElement(code, mini) {
 
   if (RED_SUITS.has(code[1])) el.classList.add('red');
   el.setAttribute('aria-label', prettyCard(code));
-  appendCardArt(el, `card-${code}`);
+  appendCardArt(el, code);
 
   // Cards beside players on phones are too small for the deck's corner, so
   // they also carry a plain index; style.css shows one or the other.
@@ -868,18 +868,19 @@ function cardElement(code, mini) {
   return el;
 }
 
-function appendCardArt(container, symbol) {
+function appendCardArt(container, code) {
+  // The small PNG is scaled up without smoothing, so the pixels stay square.
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'card-face-svg');
   svg.setAttribute('viewBox', '0 0 250 350');
   svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  const href = `/cards/deck.svg#${symbol}`;
-  use.setAttribute('href', href);
-  use.setAttribute('width', '250');
-  use.setAttribute('height', '350');
-  use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', href);
-  svg.append(use);
+  const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+  image.setAttribute('href', `/static/cards-pixel/${code}.png`);
+  image.setAttribute('width', '250');
+  image.setAttribute('height', '350');
+  image.setAttribute('preserveAspectRatio', 'none');
+  image.style.imageRendering = 'pixelated';
+  svg.append(image);
   container.append(svg);
 }
 
@@ -1362,6 +1363,7 @@ $('leaderboard-modal').addEventListener('click', (event) => {
 document.querySelectorAll('[data-leaderboard-open]').forEach((button) => {
   button.addEventListener('click', () => openLeaderboard(button));
 });
+$('hero-logout').addEventListener('click', () => $('logout').click());
 $('logout').addEventListener('click', async () => {
   try {
     await api('/api/auth/logout', {});
@@ -1475,13 +1477,19 @@ document.addEventListener('keydown', (e) => {
 applySettings();
 narrow.addEventListener('change', () => { if (view) render(view); });
 
+// The page opens on the front page (#hero). An invite link goes straight to
+// the lobby with its code filled in, and a saved room (after a reload)
+// straight back to the room.
 const invited = new URLSearchParams(location.search).get('room');
+if (loadSession()) showScreen('loading');
+else if (invited) showScreen('lobby');
 if (invited) $('join-code').value = invited.toUpperCase().slice(0, 5);
 
 async function initializeOnlineApp() {
   try {
     const { user } = await api('/api/auth/me');
     $('account-name').textContent = user.username;
+    $('hero-account').textContent = user.username;
     try { $('player-name').value = localStorage.getItem(NAME_KEY) || user.username; }
     catch { $('player-name').value = user.username; }
     const info = await api('/api/info');
@@ -1495,6 +1503,7 @@ async function initializeOnlineApp() {
       connect();
     }
   } catch (error) {
+    showScreen('lobby'); // where the error shows
     showError(error.message);
   }
 }

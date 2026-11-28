@@ -1,0 +1,580 @@
+/* ===================================================================
+   PIXEL THEME for the lobby, room panel, loading screen and cards
+   Loaded after lobby.css, loading.css, style.css and online.css and
+   overrides them. Matches the pixel front page (hero.css): the dithered
+   red velvet (#pixbg, drawn by pixel-theme.js), square notched frames,
+   hard zero-blur shadows, Press Start 2P for titles and Jersey 15 (the
+   table's font) for everything else. At the table it changes only the
+   cards and the floor beside the AI Advisor.
+   =================================================================== */
+
+#lobby, #loading, .leaderboard-overlay {
+  --px-edge: #1c0407;
+  --px-panel: #2a080c;
+  --px-panel2: #3b0b11;
+  --px-line: #5e1a1f;
+  --px-text: #fff4dc;
+  --px-muted: #d8aaa0;
+  --px-gold: #f2b433;
+  --px-gold-hi: #ffe58a;
+  --px-gold-lo: #a86e12;
+  --px-gold-l: #ffd95e;
+  --px-ink: #3a1206;
+  --px-font: "Jersey 15", Inter, system-ui, sans-serif;
+  --px-arcade: "Press Start 2P", "Jersey 15", monospace;
+}
+
+/* ---------------------------------------------------- the backdrop */
+
+#pixbg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #170405; pointer-events: none; }
+#pixbg canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+#pixbg > i {
+  position: absolute; width: 4px; height: 4px; background: #ffd95e;
+  box-shadow: 4px 0 #c98a12, -4px 0 #c98a12, 0 4px #c98a12, 0 -4px #c98a12;
+  opacity: 0; animation: px-twinkle var(--t) steps(1) var(--dl) infinite;
+}
+@keyframes px-twinkle { 0%, 100% { opacity: 0; } 40% { opacity: 1; } 48% { opacity: 0; } }
+/* lobby art (pixel-theme.js): table edge, cards, chips and rising suits around the panel */
+#pixprops { position: absolute; inset: 0; display: none; }
+body:has(#lobby:not([hidden])) #pixprops { display: block; }
+#pixprops canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+#pixprops .pp-card {
+  position: absolute;
+  image-rendering: pixelated;
+  --o: 4px;
+  filter: drop-shadow(var(--o) 0 0 #1c0407) drop-shadow(calc(var(--o) * -1) 0 0 #1c0407) drop-shadow(0 var(--o) 0 #1c0407) drop-shadow(0 calc(var(--o) * -1) 0 #1c0407) drop-shadow(calc(var(--o) * 2) calc(var(--o) * 2) 0 rgba(0, 0, 0, .45));
+}
+#pixprops .pp-card.bob { animation: pp-bob 2.8s steps(1) var(--dl) infinite; }
+@keyframes pp-bob { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(-4px); } 50% { transform: translateY(-8px); } }
+#pixprops .pp-suit {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  background: var(--img) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  opacity: 0;
+  animation: pp-rise var(--t) steps(var(--n)) var(--dl) infinite;
+}
+@keyframes pp-rise { 0% { transform: translateY(0); opacity: 0; } 8%, 78% { opacity: .5; } 100% { transform: translateY(var(--rise)); opacity: 0; } }
+/* the table keeps its own background */
+body:has(#game:not([hidden])) #pixbg { display: none; }
+
+#lobby { background: transparent; font-family: var(--px-font); -webkit-font-smoothing: none; }
+#lobby .room, #lobby .lobby-table, #lobby .props { display: none; }
+
+/* -------------------------------------------- pixel frames (as .pf) */
+
+#lobby .panel, #lobby .gold-btn, #lobby .link-btn, #lobby .lobby-account button, #lobby .lobby-error, #lobby .seat-stepper button {
+  --b: 4px; --bv: var(--b); --s: 6px;
+  --ring: var(--px-gold); --ring-t: var(--ring); --ring-b: var(--ring); --edge-c: var(--px-edge);
+  --f: var(--px-panel); --hi: #4e1219; --lo: #170306; --sh: #000;
+  border: 0;
+  border-radius: 0;
+  background: var(--f);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  filter: none;
+  box-shadow:
+    inset var(--bv) var(--bv) 0 var(--hi), inset calc(var(--bv) * -1) calc(var(--bv) * -1) 0 var(--lo),
+    0 calc(var(--b) * -1) 0 var(--ring-t), calc(var(--b) * -1) 0 0 var(--ring-t), 0 var(--b) 0 var(--ring-b), var(--b) 0 0 var(--ring-b),
+    0 calc(var(--b) * -2) 0 var(--edge-c), 0 calc(var(--b) * 2) 0 var(--edge-c), calc(var(--b) * -2) 0 0 var(--edge-c), calc(var(--b) * 2) 0 0 var(--edge-c),
+    calc(var(--b) * -1) calc(var(--b) * -1) 0 var(--edge-c), var(--b) calc(var(--b) * -1) 0 var(--edge-c),
+    calc(var(--b) * -1) var(--b) 0 var(--edge-c), var(--b) var(--b) 0 var(--edge-c),
+    var(--s) calc(var(--s) + var(--b) * 2) 0 var(--sh), calc(var(--s) + var(--b) * 2) var(--s) 0 var(--sh),
+    calc(var(--s) + var(--b)) calc(var(--s) + var(--b)) 0 var(--sh);
+}
+
+/* arcade buttons sink into their shadow: halfway on hover, all the way when pressed */
+#lobby .gold-btn, #lobby .link-btn, #lobby .lobby-account button, #lobby .seat-stepper button {
+  --s0: 4px; --s: var(--s0);
+  transform: translate(0, 0);
+  transition: none;
+}
+@media (hover: hover) {
+  #lobby .gold-btn:hover:not(:disabled), #lobby .link-btn:hover:not(:disabled), #lobby .lobby-account button:hover, #lobby .seat-stepper button:hover:not(:disabled) {
+    --s: calc(var(--s0) / 2);
+    transform: translate(calc(var(--s0) / 2), calc(var(--s0) / 2));
+    filter: none;
+  }
+}
+#lobby .gold-btn:active:not(:disabled), #lobby .link-btn:active:not(:disabled), #lobby .lobby-account button:active, #lobby .seat-stepper button:active:not(:disabled) {
+  --s: 0px;
+  transform: translate(var(--s0), var(--s0));
+}
+#lobby .gold-btn:focus-visible, #lobby .link-btn:focus-visible, #lobby .lobby-account button:focus-visible, #lobby .seg button:focus-visible, #lobby .seat-stepper button:focus-visible {
+  outline: 2px solid var(--px-text);
+  outline-offset: calc(var(--b, 2px) * 2 + 4px);
+}
+
+/* ------------------------------------------------------------ brand */
+
+#lobby .brand { padding-top: clamp(24px, 8vh, 88px); }
+#lobby .crest { gap: 14px; margin-bottom: clamp(14px, 2.4vh, 24px); }
+#lobby .crest-line {
+  width: min(15vw, 230px);
+  height: 4px;
+  background: var(--px-gold);
+  box-shadow: 0 4px 0 var(--px-gold-lo);
+}
+#lobby .crest-line::before, #lobby .crest-line::after {
+  width: 8px; height: 8px; transform: translateY(-50%);
+  background: var(--px-gold-l);
+  box-shadow: 0 0 0 2px var(--px-edge);
+}
+#lobby .crest-line::before { width: 4px; height: 4px; box-shadow: none; }
+#lobby .crest-line::after { right: -14px; }
+#lobby .crest-spade { width: 44px; height: 44px; filter: drop-shadow(3px 3px 0 #000); }
+
+/* "POKER PILOT" set like LEARN & PLAY: banded fills on the font's 8-pixel grid, stepped extrusion */
+#lobby .wordmark {
+  font-family: var(--px-arcade);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  word-spacing: -.25em;
+  text-transform: uppercase;
+  filter: none;
+  font-size: clamp(24px, min(4.6vw, 8.5vh), 80px);
+  font-size: round(down, clamp(24px, min(4.6vw, 8.5vh), 80px), 8px);
+}
+#lobby .wordmark .poker, #lobby .wordmark .pilot { display: inline-block; padding: 0 .125em .125em 0; }
+#lobby .wordmark .poker {
+  background: linear-gradient(180deg, #fff 0 37.5%, #d3d7e0 37.5% 62.5%, #959cab 62.5%) 0 0 / 100% 1em no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 .125em 0 #474c5a) drop-shadow(.125em .125em 0 #000);
+}
+#lobby .wordmark .pilot {
+  background: linear-gradient(180deg, #ffe58a 0 37.5%, #f2b433 37.5% 62.5%, #c98a12 62.5%) 0 0 / 100% 1em no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 .125em 0 #6b3d0a) drop-shadow(.125em .125em 0 #000);
+}
+#lobby .tagline {
+  margin-top: clamp(14px, 2.4vh, 24px);
+  color: #d79b38;
+  font: 400 16px/1.5 var(--px-arcade);
+  letter-spacing: .3em;
+  text-indent: .3em;
+  text-shadow: 2px 2px 0 #000;
+}
+#lobby .tagline i { color: var(--px-gold-l); }
+#lobby .lobby-account { gap: 18px; margin-top: 18px; color: var(--px-muted); font: 400 20px/1 var(--px-font); letter-spacing: .04em; }
+/* "Main menu" goes back to the front page; hidden while in a room */
+#lobby:has(#room-panel:not([hidden])) #to-hero { display: none; }
+#lobby .lobby-account button {
+  --b: 2px; --bv: 2px; --s0: 3px;
+  --ring: var(--px-edge); --edge-c: var(--px-gold-lo); --f: var(--px-panel2); --hi: var(--px-line); --lo: var(--px-edge);
+  padding: 6px 12px 7px;
+  color: var(--px-gold-l);
+  font: 400 18px/1 var(--px-font);
+  letter-spacing: .06em;
+}
+
+/* ------------------------------------------------------------ panel */
+
+#lobby .panel {
+  --b: 4px; --bv: 0px; --s: 8px; --ring-t: var(--px-gold-l); --ring-b: #c98a12;
+  margin-top: clamp(22px, 4vh, 44px);
+  width: min(680px, calc(100% - 48px));
+  color: var(--px-text);
+}
+#lobby .panel h2 { margin-bottom: 10px; font: 400 16px/1.25 var(--px-arcade); color: var(--px-gold-l); text-shadow: 2px 2px 0 #000; }
+#lobby .panel p { font: 400 18px/1.2 var(--px-font); letter-spacing: .02em; color: var(--px-muted); }
+#lobby .field span, #lobby .label { font: 400 18px/1 var(--px-font); letter-spacing: .08em; color: var(--px-muted); }
+#lobby .field { gap: 10px; }
+
+#lobby .panel input {
+  height: 46px;
+  border: 0;
+  border-radius: 0;
+  background: var(--px-edge);
+  color: var(--px-text);
+  font: 400 24px/1 var(--px-font);
+  letter-spacing: .04em;
+  box-shadow: 0 -2px 0 var(--px-gold-lo), 0 2px 0 var(--px-gold-lo), -2px 0 0 var(--px-gold-lo), 2px 0 0 var(--px-gold-lo), inset 0 2px 0 #000;
+}
+#lobby .panel input::placeholder { color: #8a5a52; }
+#lobby .panel input:focus { outline: none; box-shadow: 0 -2px 0 var(--px-gold-l), 0 2px 0 var(--px-gold-l), -2px 0 0 var(--px-gold-l), 2px 0 0 var(--px-gold-l), inset 0 2px 0 #000; }
+#lobby .panel input.code-input { letter-spacing: .4em; text-indent: .4em; font-weight: 400 !important; }
+
+#lobby .panel-cols { gap: 22px; }
+#lobby .or::before { width: 2px; background: repeating-linear-gradient(180deg, var(--px-gold-lo) 0 4px, transparent 4px 8px); }
+#lobby .or span { padding: 6px 2px; background: var(--px-panel); font: 400 18px/1 var(--px-font); letter-spacing: .08em; color: var(--px-muted); }
+
+#lobby .gold-btn {
+  --s0: 6px;
+  --ring: var(--px-edge); --edge-c: #6b4210; --f: var(--px-gold); --hi: var(--px-gold-hi); --lo: var(--px-gold-lo);
+  height: 50px;
+  padding: 0 24px;
+  color: var(--px-ink);
+  font: 400 26px/1 var(--px-font);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 var(--px-gold-hi);
+}
+@media (hover: hover) { #lobby .gold-btn:hover:not(:disabled) { --f: #ffc23a; } }
+#lobby .gold-btn:disabled { opacity: 1; --f: #6b4e2a; --hi: #8a6a3a; --lo: #4a3218; color: #2a1a0a; text-shadow: none; }
+
+#lobby .link-btn {
+  --b: 3px; --bv: 3px; --s0: 4px;
+  --ring: var(--px-edge); --edge-c: var(--px-gold-lo); --f: var(--px-panel2); --hi: var(--px-line); --lo: var(--px-edge);
+  padding: 8px 14px 9px;
+  color: var(--px-gold-l);
+  font: 400 20px/1 var(--px-font);
+  letter-spacing: .06em;
+}
+@media (hover: hover) { #lobby .link-btn:hover { --f: #4a0f16; color: var(--px-text); } }
+
+/* ----------------------------------------------------- room panel */
+
+#lobby .room-head { gap: 18px; }
+#lobby .room-code {
+  font: 400 32px/1 var(--px-arcade);
+  letter-spacing: .1em;
+  padding: 0 .125em .125em 0;
+  background: linear-gradient(180deg, #ffe58a 0 37.5%, #f2b433 37.5% 62.5%, #c98a12 62.5%) 0 0 / 100% 1em no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 .125em 0 #6b3d0a) drop-shadow(.125em .125em 0 #000);
+}
+#lobby .panel p.share { margin: 22px 0 18px; } /* clear of the Copy invite link button's shadow */
+#lobby .share b { color: var(--px-text); font-weight: 400; }
+
+#lobby .room-seats { gap: 12px; margin-bottom: 20px; }
+#lobby .room-seats li {
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  background: var(--px-edge);
+  color: var(--px-text);
+  font: 400 22px/1 var(--px-font);
+  letter-spacing: .03em;
+  box-shadow: 0 0 0 2px var(--px-line), 4px 4px 0 2px #000;
+}
+#lobby .room-seats li.you { background: var(--px-panel2); box-shadow: 0 0 0 2px var(--px-gold-l), 4px 4px 0 2px #000; }
+#lobby .room-seats li.empty {
+  color: #8a5a52;
+  background: rgba(28, 4, 7, .55);
+  box-shadow: none;
+  outline: 2px dashed var(--px-line);
+  outline-offset: 0;
+}
+#lobby .room-seats .face { width: 32px; border-radius: 0; border: 2px solid var(--ring); box-shadow: 0 0 0 2px var(--px-edge); image-rendering: pixelated; }
+#lobby .room-seats small { font: 400 16px/1 var(--px-font); letter-spacing: .08em; color: var(--px-gold-l); }
+
+#lobby .room-settings { gap: 14px; margin-bottom: 22px; }
+#lobby .seg, #lobby .seat-stepper {
+  border: 0;
+  border-radius: 0;
+  background: var(--px-edge);
+  overflow: visible;
+  box-shadow: 0 -2px 0 var(--px-gold-lo), 0 2px 0 var(--px-gold-lo), -2px 0 0 var(--px-gold-lo), 2px 0 0 var(--px-gold-lo), 4px 6px 0 #000;
+}
+#lobby .seg button { padding: 9px 12px 10px; color: var(--px-muted); font: 400 20px/1 var(--px-font); letter-spacing: .04em; }
+#lobby .seg button + button { border-left: 2px solid var(--px-line); }
+#lobby .seg button[aria-checked="true"] { background: var(--px-gold); color: var(--px-ink); box-shadow: inset 2px 2px 0 var(--px-gold-hi), inset -2px -2px 0 var(--px-gold-lo); }
+#lobby .seat-stepper { gap: 8px; padding: 0 6px 0 12px; }
+#lobby .seat-stepper button {
+  --b: 2px; --bv: 2px; --s0: 2px;
+  --ring: var(--px-edge); --edge-c: transparent; --f: var(--px-panel2); --hi: var(--px-line); --lo: var(--px-edge);
+  width: 30px; height: 30px; margin: 6px 0;
+  color: var(--px-gold-l);
+  font: 400 24px/1 var(--px-font);
+}
+#lobby .seat-stepper button:disabled { opacity: .35; }
+#lobby .seat-count { color: var(--px-text); font: 400 24px/1 var(--px-font); }
+#lobby .hint, #lobby .room-waiting { font: 400 18px/1.2 var(--px-font); color: var(--px-muted); letter-spacing: .02em; }
+#lobby .room-actions { gap: 16px; }
+
+#lobby .lobby-error {
+  --b: 2px; --bv: 2px; --s: 3px; --ring: #ff5f6d; --edge-c: var(--px-edge); --f: #4a0a12; --hi: #6a1a22; --lo: #2a0408;
+  margin-top: 28px;
+  color: #ffd3d8;
+  font: 400 20px/1.1 var(--px-font);
+  letter-spacing: .03em;
+}
+
+/* A minimized chat box kept its full height (476-516px) and covered the
+   room panel's Start game on phones. */
+.chat-widget:has(#chat-widget-content[hidden]) { height: auto !important; min-height: 0 !important; }
+
+/* ------------- room panel layout: the seats around a table, settings in a sidebar */
+/* pixel-theme.js draws .pp-table from app.js's room state and wraps the two
+   switches in labelled .pp-field boxes; app.js's own seat list is hidden. */
+
+#lobby #room-panel {
+  /* wide: most of the screen, leaving the side strips for the chips and aces */
+  width: clamp(840px, calc(100vw - 380px), 1160px);
+  max-width: calc(100% - 48px);
+  padding-left: clamp(16px, 3vw, 40px);
+  padding-right: clamp(16px, 3vw, 40px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-areas:
+    "table head"
+    "table settings"
+    "actions settings"
+    "share share";
+  grid-template-rows: auto 1fr auto auto;
+  column-gap: 44px;
+  row-gap: 14px;
+}
+#lobby #room-panel .room-seats { display: none; }
+
+#lobby #room-panel .room-head { grid-area: head; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.6vh, 14px); }
+#lobby #room-panel .room-head .room-code { align-self: flex-start; font-size: 32px; }
+#lobby #room-panel .room-head .link-btn { margin: clamp(4px, 1vh, 10px) 0 0; text-align: center; }
+
+#lobby #room-panel .room-settings { grid-area: settings; flex-direction: column; flex-wrap: nowrap; gap: clamp(16px, 2.8vh, 28px); margin: 0; padding-top: clamp(4px, 1vh, 10px); }
+#lobby .pp-field { display: flex; flex-direction: column; gap: clamp(8px, 1.4vh, 12px); }
+#lobby .pp-field:has(> [hidden]) { display: none; }
+#lobby .pp-mode { order: 1; }
+#lobby .pp-diff { order: 2; }
+#lobby #room-seat-stepper { order: 3; }
+#lobby .pp-field .seg { width: 100%; }
+#lobby .pp-mode .seg { flex-direction: column; }
+#lobby .pp-mode .seg button { text-align: left; }
+#lobby .pp-mode .seg button + button { border-left: 0; border-top: 2px solid var(--px-line); }
+#lobby .pp-diff .seg button { flex: 1; padding-left: 6px; padding-right: 6px; }
+/* the seat count works in both modes */
+#lobby #room-seat-stepper { display: flex; width: 100%; justify-content: space-between; }
+#lobby #room-seat-stepper[hidden] { display: none; }
+#lobby #room-seat-stepper .label { margin-right: auto; }
+
+#lobby #room-panel .room-actions { grid-area: actions; justify-content: space-between; align-self: end; }
+#lobby #room-panel .room-actions .gold-btn { margin-left: auto; padding: 0 30px; }
+#lobby #room-panel .hint { text-align: left; }
+#lobby #room-panel p.share { grid-area: share; margin: 6px 0 0; font-size: 16px; }
+#lobby #room-panel .room-waiting { grid-column: 1 / -1; grid-row: 5; margin: 0; }
+
+/* the table and its seats */
+#lobby .pp-table { grid-area: table; position: relative; height: 360px; min-width: 0; }
+#lobby .pp-felt { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; filter: drop-shadow(6px 6px 0 rgba(0, 0, 0, .5)); }
+#lobby .pp-felt-label {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font: 400 16px/1 var(--px-arcade); letter-spacing: .1em; color: var(--px-gold-l); text-shadow: 2px 2px 0 #000; opacity: .85;
+}
+#lobby .pp-seats { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+#lobby .pp-seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 84px; height: 70px; }
+#lobby .pp-plate {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  width: 100%; height: 100%; padding: 4px;
+  background: var(--px-panel2);
+  box-shadow: 0 -2px 0 var(--px-line), 0 2px 0 var(--px-line), -2px 0 0 var(--px-line), 2px 0 0 var(--px-line), 4px 6px 0 #000;
+}
+#lobby .pp-seat.you .pp-plate { box-shadow: 0 -2px 0 var(--px-gold-l), 0 2px 0 var(--px-gold-l), -2px 0 0 var(--px-gold-l), 2px 0 0 var(--px-gold-l), 4px 6px 0 #000; }
+#lobby .pp-seat .face {
+  flex: none; width: 30px; height: 30px;
+  background: var(--portrait) center bottom / 92% no-repeat, #1a0508;
+  border: 2px solid var(--px-gold-lo); box-shadow: 0 0 0 2px var(--px-edge);
+  image-rendering: pixelated;
+}
+#lobby .pp-seat.away .face { filter: grayscale(1); opacity: .6; }
+#lobby .pp-seats.roomy .pp-seat { width: 100px; height: 82px; }
+#lobby .pp-seats.roomy .face { width: 36px; height: 36px; }
+#lobby .pp-seats.roomy .pp-name { font-size: 19px; }
+#lobby .pp-seats.roomy .pp-add { font-size: 19px; }
+#lobby .pp-seats.dense .pp-seat { width: 74px; height: 62px; }
+#lobby .pp-seats.tiny .pp-seat { width: 54px; height: 52px; }
+#lobby .pp-seats.tiny .face { width: 18px; height: 18px; }
+#lobby .pp-seats.tiny .pp-name { font-size: 13px; }
+#lobby .pp-seats.tiny .pp-tag { font-size: 11px; }
+#lobby .pp-seats.tiny .pp-add { font-size: 12px; gap: 2px; }
+#lobby .pp-seats.tiny .pp-add b { font-size: 8px; }
+#lobby .pp-seats.dense .face { width: 24px; height: 24px; }
+#lobby .pp-seats.dense .pp-name { font-size: 15px; }
+#lobby .pp-seats.dense .pp-add { font-size: 15px; gap: 4px; }
+#lobby .pp-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--px-text); font: 400 17px/1 var(--px-font); letter-spacing: .02em; }
+#lobby .pp-tag { color: var(--px-gold-l); font: 400 14px/1 var(--px-font); letter-spacing: .1em; text-transform: uppercase; }
+#lobby .pp-seat.bot .pp-tag { color: var(--px-muted); }
+#lobby .pp-seat.open .pp-plate { background: rgba(28, 4, 7, .55); box-shadow: none; outline: 2px dashed var(--px-line); }
+#lobby .pp-seat.open .pp-name { color: #8a5a52; }
+#lobby .pp-add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; height: 100%; border: 0; border-radius: 0; cursor: pointer;
+  background: rgba(28, 4, 7, .55); outline: 2px dashed var(--px-gold-lo); outline-offset: 0;
+  color: var(--px-gold-l); font: 400 18px/1 var(--px-font); letter-spacing: .06em; text-transform: uppercase;
+}
+#lobby .pp-add b { font: 400 16px/1 var(--px-arcade); text-shadow: 2px 2px 0 #000; }
+@media (hover: hover) {
+  #lobby .pp-add:hover { background: var(--px-gold); color: var(--px-ink); outline: 2px solid var(--px-edge); box-shadow: 4px 6px 0 #000; }
+  #lobby .pp-add:hover b { text-shadow: none; }
+}
+#lobby .pp-add:active { transform: translate(2px, 2px); }
+#lobby .pp-add:focus-visible { outline: 2px solid var(--px-text); outline-offset: 4px; }
+#lobby .pp-x {
+  position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 0; cursor: pointer;
+  display: grid; place-items: center;
+  background: var(--px-panel); color: var(--px-gold-l); font: 400 20px/1 var(--px-font);
+  box-shadow: 0 0 0 2px var(--px-edge), 0 0 0 4px var(--px-gold-lo), 3px 3px 0 4px #000;
+}
+@media (hover: hover) { #lobby .pp-x:hover { background: #c8323c; color: var(--px-text); } }
+#lobby .pp-x:focus-visible { outline: 2px solid var(--px-text); outline-offset: 6px; }
+
+/* a slightly smaller header while in a room, so the table fits on laptops */
+#lobby:has(#room-panel:not([hidden])) .wordmark { font-size: clamp(24px, min(3.6vw, 6.4vh), 64px); font-size: round(down, clamp(24px, min(3.6vw, 6.4vh), 64px), 8px); }
+#lobby:has(#room-panel:not([hidden])) .crest-spade { width: 36px; height: 36px; }
+
+@media (max-width: 760px) {
+  #lobby #room-panel {
+    width: calc(100% - 32px);
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "table" "share" "settings" "actions";
+    grid-template-rows: none;
+  }
+  #lobby #room-panel .room-head { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  #lobby #room-panel .room-head .room-code { font-size: 24px; }
+  #lobby #room-panel .room-head .link-btn { margin: 0 0 0 auto; }
+  #lobby .pp-table { height: 290px; margin-top: 16px; }
+  #lobby .pp-seat { width: 64px; height: 60px; }
+  #lobby .pp-seat .face { width: 22px; height: 22px; }
+  #lobby .pp-name { font-size: 15px; }
+  #lobby .pp-tag { font-size: 12px; }
+  #lobby .pp-add { font-size: 14px; gap: 4px; }
+  #lobby .pp-add b { font-size: 12px; }
+  #lobby .pp-felt-label { font-size: 8px; }
+  #lobby #room-panel .room-actions .gold-btn { padding: 0 18px; }
+}
+
+/* AI Advisor open: the layout shrinks the table to sit beside the panel,
+   which leaves empty bands above and below it on wide screens. Fill them with
+   more floor: the bottom strip of the same table art, at the table's own size,
+   just above and just below it. (--sw/--sh/--sx: the table's size and left edge,
+   as online.css computes it.) */
+@media (min-width: 861px), (orientation: landscape) {
+  body.advisor-open #game {
+    --sw: min(calc(100vw - var(--advisor-w)), calc(100dvh * 1024 / 559));
+    --sh: calc(var(--sw) * 559 / 1024);
+    --sx: calc((100vw - var(--advisor-w) - var(--sw)) / 2);
+    background:
+      url("/static/art/table.jpg") var(--sx) calc((100dvh - var(--sh)) / 2 - var(--sh)) / var(--sw) var(--sh) no-repeat,
+      url("/static/art/table.jpg") var(--sx) calc(100dvh - var(--sh)) / var(--sw) var(--sh) no-repeat,
+      #170306;
+  }
+}
+
+/* -------------------------------------------- the classic pixel deck */
+/* app.js draws each face from /static/cards-pixel/ (a classic deck as pixel
+   art); each PNG has its own outline and stepped corners. So the table's
+   card boxes lose the white fill, rounded corners and soft shadow and get a
+   hard pixel drop shadow instead, and the back is the gold back as pixel art. */
+.card:not(.slot) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 calc(var(--card-w) * .06) 0 rgba(0, 0, 0, .45));
+}
+.card.back { background: url("/static/cards-pixel/back.png") center / 100% 100% no-repeat; image-rendering: pixelated; }
+.card.win {
+  box-shadow: none;
+  filter: drop-shadow(2px 0 0 #ffd95e) drop-shadow(-2px 0 0 #ffd95e) drop-shadow(0 2px 0 #ffd95e) drop-shadow(0 -2px 0 #ffd95e) drop-shadow(0 calc(var(--card-w) * .06) 0 rgba(0, 0, 0, .45));
+}
+/* phones show a plain text corner on the small seat cards instead of the art */
+@media (max-width: 860px) and (orientation: portrait) {
+  .card.mini:not(.back) { background: #fff; box-shadow: 0 0 0 1px #28221e; }
+}
+
+/* ---------------------------------------------------- leaderboard */
+
+.leaderboard-overlay { background: conic-gradient(#0a0203 0 25%, transparent 0 50%, #0a0203 0 75%, transparent 0) 0 0 / 8px 8px; }
+.leaderboard-table { font: 400 20px/1.1 "Jersey 15", Inter, system-ui, sans-serif; letter-spacing: .03em; }
+.leaderboard-table th { font-weight: 400; }
+.leaderboard-status { font: 400 20px/1.2 var(--px-font); letter-spacing: .03em; }
+.leaderboard-table .leaderboard-you { font-weight: 400; }
+
+/* ---------------------------------------------- loading (red & gold) */
+
+#loading { background: transparent; font-family: var(--px-font); }
+/* the loading screen now shows the velvet through, so the chat box must not */
+body:has(#loading:not([hidden])) .chat-widget { display: none; }
+#loading .loading-panel { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#loading .rings { shape-rendering: crispEdges; } /* no anti-aliasing: the rings step like pixel art */
+#loading .ring { stroke: #5e1a1f; stroke-width: 4; }
+#loading .ring.faint { stroke: #3b0b11; }
+#loading .arc { stroke: #f2b433; stroke-width: 8; stroke-linecap: butt; filter: none; }
+#loading .arc.thin { stroke: #ffd95e; stroke-width: 4; opacity: 1; }
+#loading .nodes circle { fill: #2a080c; stroke: #f2b433; stroke-width: 4; }
+#loading .ticks { background: repeating-conic-gradient(#a86e12 0deg 1.2deg, transparent 1.2deg 6deg); opacity: 1; }
+#loading .center-spade { width: 16%; height: auto; fill: none; filter: drop-shadow(6px 6px 0 #000); animation: px-breathe 2.4s steps(1) infinite; }
+@keyframes px-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
+
+/* the orbiting aces are the pixel card sprites from the front page; the chip is the table's */
+#loading .orbit-cards { width: 20%; }
+#loading .mini-card {
+  width: 58%;
+  aspect-ratio: 33 / 45;
+  padding: 0;
+  border-radius: 0;
+  background: center / 100% 100% no-repeat;
+  box-shadow: none;
+  color: transparent;
+  image-rendering: pixelated;
+  filter: drop-shadow(3px 0 0 #1c0407) drop-shadow(-3px 0 0 #1c0407) drop-shadow(0 3px 0 #1c0407) drop-shadow(0 -3px 0 #1c0407) drop-shadow(6px 6px 0 rgba(0, 0, 0, .55));
+}
+#loading .mini-card > * { visibility: hidden; }
+#loading .back-card { background-image: url("/static/art/pixel-cards/Ah.png"); }
+#loading .front-card { background-image: url("/static/art/pixel-cards/As.png"); }
+#loading .orbit-chip {
+  width: 7%;
+  transform: translate(-50%, -50%);
+  border-radius: 0;
+  background: url("/static/art/chips/red.png") center / contain no-repeat;
+  box-shadow: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, .55));
+}
+#loading .loading-text {
+  margin-top: clamp(18px, 3.4vh, 36px);
+  color: var(--px-gold);
+  font: 400 16px/1.5 var(--px-arcade);
+  letter-spacing: .3em;
+  text-indent: .3em;
+  text-shadow: 3px 3px 0 #000;
+  animation: px-blink 1.2s steps(1) infinite;
+}
+@keyframes px-blink { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* ------------------------------------------------------ responsive */
+
+@media (max-width: 760px) {
+  #lobby .crest-line { width: 18vw; }
+  #lobby .wordmark { font-size: clamp(24px, 8.6vw, 40px); font-size: round(down, clamp(24px, 8.6vw, 40px), 8px); }
+  #lobby .tagline { font-size: 8px; letter-spacing: .3em; }
+  #lobby .lobby-account { font-size: 18px; gap: 14px; }
+  #lobby .panel { width: calc(100% - 32px); }
+  #lobby .or::before { width: auto; height: 2px; background: repeating-linear-gradient(90deg, var(--px-gold-lo) 0 4px, transparent 4px 8px); }
+  #lobby .room-code { font-size: 24px; }
+  #lobby .room-seats li { font-size: 20px; }
+  #lobby .gold-btn { font-size: 24px; }
+  #loading .loading-text { font-size: 8px; }
+}
+/* short laptop screens (1280x720): tighter spacing so the whole room panel fits */
+@media (max-height: 800px) and (min-width: 761px) {
+  #lobby .brand { padding-top: clamp(16px, 4vh, 40px); }
+  #lobby .crest { margin-bottom: 12px; }
+  #lobby .tagline { margin-top: 12px; }
+  #lobby .lobby-account { margin-top: 12px; }
+  #lobby .panel { margin-top: 18px; padding-top: 18px; padding-bottom: 18px; }
+  #lobby .panel p.share { margin: 16px 0 14px; }
+  #lobby .room-seats { gap: 10px; margin-bottom: 16px; }
+  #lobby .room-settings { margin-bottom: 16px; }
+  #lobby .pp-table { height: 320px; }
+  #lobby #room-panel { row-gap: clamp(10px, 1.8vh, 16px); }
+}
+@media (max-height: 860px) and (min-width: 761px) and (min-height: 801px) {
+  #lobby .pp-table { height: 330px; }
+}
+@media (max-height: 740px) and (min-width: 761px) {
+  #lobby .pp-table { height: 296px; }
+  #lobby #room-panel .room-settings { gap: 14px; padding-top: 2px; }
+  #lobby .pp-field { gap: 8px; }
+  #lobby #room-panel .room-head { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pixbg > i, #loading .loading-text, #loading .center-spade { animation: none; opacity: 1; }
+  #pixprops .pp-card.bob { animation: none; }
+}
