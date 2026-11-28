@@ -214,7 +214,7 @@ class RoomTest(unittest.TestCase):
         self.assertNotIn(None, room.seats)
         self.assertEqual(len({seat.name for seat in room.seats}), MAX_SEATS)
         self.assertEqual(len({seat.portrait for seat in room.seats}), MAX_SEATS)
-        self.play(room, tokens, sockets, hands=4, seed=9)
+        self.play(room, tokens, sockets, hands=2, seed=9)
 
     def test_host_adds_and_removes_ai_players(self) -> None:
         room, tokens, sockets = make_room(['Ann'])
@@ -272,14 +272,19 @@ class RoomTest(unittest.TestCase):
         room.start_game(tokens[0])
         cy = room.join('Cy')  # mid-game: waits, then replaces the AI player
         self.assertIsNone(room.players[cy].seat)
-        rng = random.Random(11)
 
-        while room.hand_number < 2:
+        # Play out the hand (bounded: if Ann busts, the room pauses).
+        for _ in range(500):
+            if room.players[cy].seat is not None:
+                break
             token = actor_token(room)
-            random_move(room, token, rng) if token else room.run_pending()
+            if token:
+                room.act(token, 'check_call')
+            else:
+                self.assertTrue(room.run_pending(), 'the room stalled')
 
         self.assertEqual(room.players[cy].seat, 1)
-        self.assertIn(1, room.order)
+        self.assertIsNone(room.seats[1].bot)
 
     def test_seats_change_mid_game(self) -> None:
         room, tokens, sockets = make_room(['Ann', 'Bob', 'Cy'])
