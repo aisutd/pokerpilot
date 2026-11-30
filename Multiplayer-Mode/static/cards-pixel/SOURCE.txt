@@ -1,0 +1,6 @@
+Pixel-art card faces (48 x 67 px, drawn scaled up with image-rendering: pixelated).
+Art: Byron Knoll, Vector Playing Cards, public domain
+(code.google.com/p/vector-playing-cards; SVGs from github.com/hayeah/playing-cards-assets),
+reduced to a small fixed palette with pixel-font corner indices and stepped corners.
+back.png is the table's gold card back redrawn as pixel art.
+Names: rank (2-9, T, J, Q, K, A) + suit (s, h, d, c), e.g. Ks.png.

@@ -519,6 +519,10 @@ def play(ws):
                     room.update_settings(token, message.get('mode'), message.get('difficulty'))
                 elif kind == 'seats':
                     room.resize(token, message.get('count'))
+                elif kind == 'add_ai':
+                    room.add_ai(token, message.get('seat'))
+                elif kind == 'remove_ai':
+                    room.remove_ai(token, message.get('seat'))
                 elif kind == 'rebuy':
                     room.rebuy(token)
                 elif kind == 'restart':

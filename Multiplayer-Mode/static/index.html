@@ -7,16 +7,73 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&family=Montserrat:wght@400;500;600&family=Jersey+15&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&family=Montserrat:wght@400;500;600&family=Jersey+15&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/lobby.css">
   <link rel="stylesheet" href="/static/loading.css">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/online.css">
+  <link rel="stylesheet" href="/static/pixel-theme.css">
+  <link rel="stylesheet" href="/static/hero.css">
 </head>
 <body>
 
+  <!-- ============================ FRONT PAGE ============================ -->
+  <!-- Pixel art (hero.css, hero.js). PLAY opens the lobby. -->
+  <section id="hero" aria-label="Main menu">
+    <div class="hero">
+      <div class="brand">
+        <span class="logo" id="pxLogo" aria-hidden="true"></span>
+        <span class="wm">POKER <em>PILOT</em></span>
+        <div class="account">
+          <span id="hero-account"></span>
+          <button type="button" class="acct-btn pf pbtn" id="hero-logout">Log out</button>
+        </div>
+      </div>
+      <div class="copy">
+        <div class="px" style="--d:6"><p class="kicker">PLAY. COMPETE. CLIMB.</p></div>
+        <h1 class="title"><span class="t-silver px" style="--d:10">LEARN &amp;</span> <span class="t-gold px" style="--d:18">PLAY</span></h1>
+        <p class="lead px" style="--d:4">No-Limit Hold'em with friends or with AI that plays back. Pull up a seat in the lounge.</p>
+      </div>
+      <div class="wheel-zone">
+        <div class="pwin pf">
+          <div class="pwin-bar">
+            <span class="pwin-ico" id="pwinIco" aria-hidden="true"></span>
+            <span class="pwin-t" aria-live="polite"><span class="label">On the wheel</span><b id="optTag">PLAY</b></span>
+            <span class="pwin-btns" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="pwin-view" id="pwinView">
+            <div class="scene" id="scene">
+              <canvas id="wheelCv" width="1" height="1" aria-hidden="true"></canvas>
+              <div class="aces" aria-hidden="true">
+                <img class="ace h" src="/static/art/pixel-cards/Ah.png" alt="" width="33" height="45">
+                <img class="ace s" src="/static/art/pixel-cards/As.png" alt="" width="33" height="45">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <nav class="menu" aria-label="Main menu options">
+        <div class="menu-row">
+          <button type="button" class="arrow pf pbtn" id="prevOpt" aria-label="Previous option"></button>
+          <div class="mcards" id="mcards"></div>
+          <button type="button" class="arrow pf pbtn" id="nextOpt" aria-label="Next option"></button>
+        </div>
+        <p class="menu-sub" id="menuSub">Join or create a table</p>
+      </nav>
+    </div>
+    <div class="scrim" id="scrim"></div>
+    <section class="sheet pf" id="sheet-stats" role="dialog" aria-modal="true" aria-labelledby="statsH">
+      <div class="sheet-h"><span class="label">Your career</span><h2 id="statsH">Stats</h2><button type="button" class="xbtn pf pbtn" data-close aria-label="Close stats"></button></div>
+      <div id="statsBody"></div>
+    </section>
+    <section class="sheet pf" id="sheet-leaderboard" role="dialog" aria-modal="true" aria-labelledby="lbH">
+      <div class="sheet-h"><span class="label">All time</span><h2 id="lbH">Leaderboard</h2><button type="button" class="xbtn pf pbtn" data-close aria-label="Close leaderboard"></button></div>
+      <ol class="lb" id="lb"></ol>
+    </section>
+  </section>
+
   <!-- ============================== LOBBY ============================== -->
-  <section id="lobby" class="screen">
+  <section id="lobby" class="screen" hidden>
     <div class="room" aria-hidden="true">
       <div class="glow curtain-left"></div>
       <div class="glow curtain-right"></div>
@@ -47,6 +104,7 @@
       <p class="tagline">ONLINE <i>&middot;</i> PLAY <i>&middot;</i> TOGETHER</p>
       <div class="lobby-account">
         <span id="account-name"></span>
+        <button id="to-hero" type="button">Main menu</button>
         <button type="button" data-leaderboard-open>Leaderboard</button>
         <button id="logout" type="button">Log out</button>
       </div>
@@ -358,5 +416,7 @@
   </aside>
 
   <script src="/static/app.js"></script>
+  <script src="/static/pixel-theme.js"></script>
+  <script src="/static/hero.js"></script>
 </body>
 </html>

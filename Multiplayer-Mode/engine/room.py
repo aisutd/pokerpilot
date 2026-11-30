@@ -48,9 +48,12 @@ MAX_NAME = 16
 STREET_NAMES = ('Preflop', 'Flop', 'Turn', 'River')
 MODES = ('pvp', 'pve')
 HUMAN_COLORS = ('teal', 'yellow', 'red', 'indigo', 'blue')
-# Player portraits, static/art/portraits/p1.png to p10.png. Each AI player
-# has its own; people get a free one, the AI players' faces last.
-BOT_PORTRAITS = {'MathNinja': 5, 'CardShark88': 9, 'RiverRat': 10, 'LuckyLlama': 7, 'TiltMaster': 8}
+# Player portraits, static/art/portraits/p1.png to p10.png. People get a
+# free one, the first five AI players' faces last. The last five AI players
+# (there for big tables) share faces with people, and are seated after AI
+# players whose face nobody has yet.
+BOT_PORTRAITS = {'MathNinja': 5, 'CardShark88': 9, 'RiverRat': 10, 'LuckyLlama': 7, 'TiltMaster': 8,
+                 'ChipLeader': 2, 'BluffKing': 6, 'PocketAces': 3, 'NutHunter': 4, 'FeltGhost': 1}
 HUMAN_PORTRAITS = (1, 2, 3, 4, 6, 5, 9, 10, 7, 8)
 
 TURN_SECONDS = 30
@@ -275,6 +278,12 @@ class Room:
 
             if None in self.seats:
                 self.sit(player, self.seats.index(None))
+            elif self.status == 'lobby':
+                # Before the game, people come before AI players the host added.
+                bots = [i for i, seat in enumerate(self.seats) if seat.bot is not None]
+
+                if bots:
+                    self.sit(player, bots[-1])
 
             if self.status == 'playing':
                 where = 'joins next hand' if player.seat is not None else 'is waiting for a seat'
@@ -488,15 +497,13 @@ class Room:
             self.changed()
 
     def resize(self, token: str, count: object) -> None:
-        """PvP: the host opens or closes seats. Seats can be added at any
-        time; an empty seat can be removed before the game or between hands
-        (a live hand refers to seats by number)."""
+        """The host opens or closes seats, in either mode (in PvE, AI players
+        take new seats at the next hand). Seats can be added at any time; an
+        empty seat can be removed before the game or between hands (a live
+        hand refers to seats by number)."""
 
         with self.lock:
             self.require_host(token)
-
-            if self.mode != 'pvp':
-                raise GameError('Seats can only be changed in Players only (PvP) rooms.')
 
             if isinstance(count, bool) or not isinstance(count, int) or not MIN_SEATS <= count <= MAX_SEATS:
                 raise GameError(f'A table has {MIN_SEATS} to {MAX_SEATS} seats.')
@@ -558,6 +565,50 @@ class Room:
         if self.result is not None:
             self.result['winners'] = [w | {'seat': move(w['seat'])} for w in self.result['winners'] if w['seat'] != index]
 
+    def add_ai(self, token: str, seat: object) -> None:
+        """Before the game, the host seats an AI player in an open seat (in
+        either mode)."""
+
+        with self.lock:
+            self.require_host(token)
+
+            if self.status != 'lobby':
+                raise GameError('AI players can only be added before the game starts.')
+
+            if isinstance(seat, bool) or not isinstance(seat, int) or not 0 <= seat < len(self.seats) \
+                    or self.seats[seat] is not None:
+                raise GameError('That seat is not open.')
+
+            used = {s.name for s in self.seats if s is not None}
+            faces = {s.portrait for s in self.seats if s is not None} | {p.portrait for p in self.present()}
+            spare = sorted((c for c in CHARACTERS if c.name not in used),
+                           key=lambda c: BOT_PORTRAITS[c.name] in faces)
+
+            if not spare:
+                raise GameError('Every AI player is already at the table.')
+
+            character = spare[0]
+            bot = create_bot(self.difficulty, character, random.Random(self.rng.random()))
+            self.seats[seat] = Seat(character.name, character.avatar, character.color, bot,
+                                    portrait=BOT_PORTRAITS[character.name])
+            self.changed()
+
+    def remove_ai(self, token: str, seat: object) -> None:
+        """Before the game, the host takes an AI player out of its seat."""
+
+        with self.lock:
+            self.require_host(token)
+
+            if self.status != 'lobby':
+                raise GameError('AI players can only be removed before the game starts.')
+
+            if isinstance(seat, bool) or not isinstance(seat, int) or not 0 <= seat < len(self.seats) \
+                    or self.seats[seat] is None or self.seats[seat].bot is None:
+                raise GameError('There is no AI player in that seat.')
+
+            self.seats[seat] = None
+            self.changed()
+
     def require_host(self, token: str) -> None:
         self.player_for(token)
 
@@ -596,7 +647,8 @@ class Room:
 
             if None in self.seats:
                 self.sit(player, self.seats.index(None))
-            elif self.mode == 'pve':
+            else:
+                # In PvP too, since the host can add AI players there.
                 bots = [i for i, seat in enumerate(self.seats) if seat.bot is not None]
 
                 if bots:

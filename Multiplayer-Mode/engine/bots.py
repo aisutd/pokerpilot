@@ -459,6 +459,17 @@ CHARACTERS = (
               Personality(looseness=1.4, aggression=1.0, bluffing=1.2)),
     Character('TiltMaster', '\U0001F435', 'red',
               Personality(looseness=1.15, aggression=1.6, bluffing=1.5)),
+    # Five more, so a ten-seat table can fill with AI players.
+    Character('ChipLeader', '\U0001FA99', 'yellow',
+              Personality(looseness=1.0, aggression=1.2, bluffing=0.9)),
+    Character('BluffKing', '\U0001F451', 'red',
+              Personality(looseness=1.2, aggression=1.4, bluffing=1.6)),
+    Character('PocketAces', '\U0001F0CF', 'blue',
+              Personality(looseness=0.75, aggression=1.1, bluffing=0.5)),
+    Character('NutHunter', '\U0001F43F', 'indigo',
+              Personality(looseness=0.9, aggression=0.85, bluffing=0.7, stickiness=0.03)),
+    Character('FeltGhost', '\U0001F47B', 'teal',
+              Personality(looseness=1.25, aggression=0.8, bluffing=0.9)),
 )
 
 
