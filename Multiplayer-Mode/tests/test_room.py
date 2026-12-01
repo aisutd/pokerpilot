@@ -141,6 +141,101 @@ class RoomTest(unittest.TestCase):
 
             self.assertEqual(total_chips(room), start)
 
+    def test_host_wins_the_first_hand_that_reaches_the_river(self) -> None:
+        # RIG_FIRST_SHOWDOWN in engine/room.py.
+        for seed in range(12):
+            mode = 'pve' if seed % 2 else 'pvp'
+            names = ['Ann', 'Bob', 'Cy'][:1 + seed % 3] if mode == 'pve' else ['Ann', 'Bob', 'Cy'][:2 + seed % 2]
+            room, tokens, sockets = make_room(names, mode, seed=seed)
+            room.start_game(tokens[0])
+            rng = random.Random(seed)
+
+            for _ in range(3000):
+                if room.rig_done:
+                    break
+
+                token = actor_token(room)
+
+                if token == tokens[0]:
+                    room.act(token, 'check_call')
+                elif token is not None:
+                    random_move(room, token, rng)
+                else:
+                    self.assertTrue(room.run_pending(), 'the room stalled')
+
+            self.assertTrue(room.rig_done, f'seed {seed}: never reached the river')
+            self.assertEqual(len(room.board), 5)
+            payoffs = room.state.payoffs
+            self.assertGreater(payoffs[room.rig_index], 0, f'seed {seed}')
+            self.assertEqual(room.order[room.rig_index], room.players[tokens[0]].seat)
+            self.assertEqual(room.result['winners'][0]['token'], tokens[0], f'seed {seed}')
+
+            # Only that one hand is stacked.
+            hand = room.hand_number
+            while room.hand_number == hand and not room.paused:
+                self.assertTrue(room.run_pending())
+            if room.hand_number > hand:
+                self.assertIsNone(room.rig_index)
+
+    def test_stacked_first_hand_goes_to_a_showdown(self) -> None:
+        # RIG_FIRST_SHOWDOWN: an AI player stays in, so hand 1 ends in a
+        # showdown the host wins, and the AI players keep the pot moderate.
+        pots = []
+
+        for seed in range(10):
+            room, tokens, sockets = make_room(['Ann'], 'pve', difficulty=['easy', 'medium', 'hard'][seed % 3], seed=seed)
+            room.start_game(tokens[0])
+
+            for _ in range(500):
+                if room.hand_over:
+                    break
+
+                token = actor_token(room)
+
+                if token == tokens[0]:
+                    room.act(token, 'check_call')
+                elif token is None:
+                    self.assertTrue(room.run_pending(), 'the room stalled')
+
+            self.assertEqual(room.hand_number, 1)
+            self.assertTrue(room.rig_done, f'seed {seed}')
+            self.assertEqual(len(room.board), 5, f'seed {seed}')
+            self.assertNotIn(room.order[room.rig_rival], room.folded)
+            self.assertEqual(room.result['winners'][0]['token'], tokens[0], f'seed {seed}')
+            pots.append(room.result['winners'][0]['net'])
+
+        self.assertLess(max(pots), 150_00, pots)  # moderate, not all-in sized
+
+    def test_host_does_not_time_out_of_the_stacked_hand(self) -> None:
+        # RIG_FIRST_SHOWDOWN: running out of time calls instead of folding.
+        room, tokens, sockets = make_room(['Ann'], 'pve', seed=4)
+        room.start_game(tokens[0])
+        host_seat = room.players[tokens[0]].seat
+        rng = random.Random(4)
+        timed_out = False
+
+        for _ in range(3000):
+            if room.rig_done:
+                break
+
+            token = actor_token(room)
+
+            if token == tokens[0]:
+                if room.state.checking_or_calling_amount and room.is_rigged_for(host_seat):
+                    room.timeout()
+                    self.assertNotIn(host_seat, room.folded)
+                    timed_out = True
+                else:
+                    room.act(token, 'check_call')
+            elif token is not None:
+                random_move(room, token, rng)
+            else:
+                self.assertTrue(room.run_pending(), 'the room stalled')
+
+        self.assertTrue(timed_out)
+        self.assertTrue(room.rig_done)
+        self.assertEqual(room.result['winners'][0]['token'], tokens[0])
+
     def test_pvp_three_players(self) -> None:
         room, tokens, sockets = make_room(['Ann', 'Bob', 'Cy'])
         room.start_game(tokens[0])

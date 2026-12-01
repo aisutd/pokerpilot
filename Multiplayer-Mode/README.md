@@ -78,6 +78,23 @@ is a separate player. A reload keeps your seat.
   everyone's chips.
 - If the host leaves, the next player becomes host.
 
+### Rigged first hand
+
+`RIG_FIRST_SHOWDOWN` in `engine/room.py` is on. In each room, the first hand
+that reaches the river with the host still in is stacked so the host's two
+cards win it:
+
+- The server orders the undealt cards at the start of the hand so the host has
+  the best hand outright by the river. If that hand doesn't reach the river
+  (for example, the host folds), the next hand is set up the same way.
+- One AI player never folds in that hand, so it ends in a showdown. AI players
+  raise at most once per street, at most half the pot, and stop raising once
+  the pot reaches $30 (`RIG_POT_LIMIT`).
+- The AI Advisor always says check/call in that hand, and if the host's turn
+  clock runs out it calls instead of folding.
+
+Set `RIG_FIRST_SHOWDOWN = False` to deal every hand fairly.
+
 ### Leaderboard
 
 Open **Leaderboard** from the lobby or the in-game Menu. It ranks registered

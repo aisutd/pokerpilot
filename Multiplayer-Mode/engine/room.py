@@ -60,6 +60,12 @@ TURN_SECONDS = 30
 AWAY_SECONDS = 4  # turn clock for players who disconnected or left
 BOT_SECONDS = 0.9  # pause before an AI acts, so people can follow along
 NEXT_HAND_SECONDS = 6
+# Hard-coded on purpose: in each room, the first hand that reaches the river
+# with the host still in is stacked so the host's two cards win it. One AI
+# player stays in to the river and AI players keep the pot moderate, so it
+# ends in a showdown. Set to False to deal every hand fairly.
+RIG_FIRST_SHOWDOWN = True
+RIG_POT_LIMIT = 15 * BIG_BLIND  # AI players stop raising in that hand once the pot is $30
 
 
 class GameError(Exception):
@@ -190,6 +196,9 @@ class Room:
         self.result: dict | None = None
         self.paused = False  # hand over and fewer than two players with chips
         self.log: list[str] = []
+        self.rig_done = False  # see RIG_FIRST_SHOWDOWN
+        self.rig_index: int | None = None  # pokerkit index of the rigged player this hand
+        self.rig_rival: int | None = None  # pokerkit index of the AI player who stays in to the river
 
         self.gen = 0
         self.timer: threading.Timer | None = None
@@ -763,6 +772,7 @@ class Room:
             len(order),
             mode=Mode.CASH_GAME,
         )
+        self.rig_board()
         # Hole cards are snapshotted because pokerkit clears losing hands.
         self.hole = {s: list(self.state.hole_cards[i]) for i, s in enumerate(order)}
         self.revealed = set()
@@ -783,6 +793,84 @@ class Room:
 
         self.log.append(f'Hand #{self.hand_number} - {self.seats[self.button].name} has the button.')
         self.sync()
+
+    def is_rigged_for(self, seat: int) -> bool:
+        """True while ``seat`` is the host in the stacked hand (RIG_FIRST_SHOWDOWN)."""
+        return self.rig_index is not None and not self.hand_over and self.order[self.rig_index] == seat
+
+    def rig_bot_action(self, seat: int, action: str, amount: int | None) -> tuple[str, int | None]:
+        """RIG_FIRST_SHOWDOWN: in the stacked hand the rival AI player never
+        folds, and AI players keep the pot moderate: at most one raise per
+        street, no bigger than half the pot over the current bet, and none
+        once the pot reaches RIG_POT_LIMIT."""
+
+        state = self.state
+        index = self.order.index(seat)
+
+        if action == 'fold' and index == self.rig_rival:
+            return 'check_call', None
+
+        if action == 'raise':
+            if self.raises_this_street >= 1 or state.total_pot_amount >= RIG_POT_LIMIT:
+                return 'check_call', None
+            low = state.min_completion_betting_or_raising_to_amount
+            cap = max(low, max(state.bets) + state.total_pot_amount // 2)
+            amount = min(amount, cap)
+            if not state.can_complete_bet_or_raise_to(amount):
+                return 'check_call', None
+
+        return action, amount
+
+    def rig_board(self) -> None:
+        """RIG_FIRST_SHOWDOWN: stack the rest of the deck so that, if this
+        hand reaches the river with the host still in, the host has the
+        best hand outright. Repeats every hand until that has happened once.
+        Keeps the host's dealt cards when a winning board exists for them
+        (almost always); otherwise swaps them too."""
+
+        self.rig_index = None
+        self.rig_rival = None
+        host = self.players.get(self.host) if self.host else None
+
+        if not RIG_FIRST_SHOWDOWN or self.rig_done or host is None or host.seat not in self.order:
+            return
+
+        state = self.state
+        me = self.order.index(host.seat)
+        others = [list(cards) for i, cards in enumerate(state.hole_cards) if i != me]
+        dealt = list(state.hole_cards[me])
+        deck = list(state.deck_cards)
+        rng = random.Random(self.rng.random())
+
+        def wins(mine: list[Card], board: list[Card]) -> bool:
+            best = StandardHighHand.from_game(mine, board)
+            return all(best > StandardHighHand.from_game(h, board) for h in others)
+
+        for attempt in range(20_000):
+            if attempt < 5_000:
+                mine = dealt
+                board = rng.sample(deck, 5)
+            else:
+                drawn = rng.sample(deck + dealt, 7)
+                mine, board = drawn[:2], drawn[2:]
+
+            if wins(mine, board):
+                break
+        else:
+            return  # never seen in practice; the hand is just dealt fairly
+
+        rest = [c for c in deck + dealt if c not in mine and c not in board]
+        rng.shuffle(rest)
+        # Automation deals: burn, flop x3, burn, turn, burn, river.
+        stacked = [rest[0], *board[:3], rest[1], board[3], rest[2], board[4], *rest[3:]]
+        state.hole_cards[me] = list(mine)
+        state.deck_cards.clear()
+        state.deck_cards.extend(stacked)
+        self.rig_index = me
+        # One AI player stays in to the river, so the hand ends in a showdown
+        # instead of everyone folding.
+        bots = [i for i, s in enumerate(self.order) if i != me and self.seats[s].bot is not None]
+        self.rig_rival = rng.choice(bots) if bots else None
 
     def describe_action(self, seat: int, action: str, amount: int | None) -> str:
         """Phrase an action before it is applied, and remember it as the
@@ -874,6 +962,9 @@ class Room:
         board = self.board
         showdown = len(self.revealed) >= 2
         winners = []
+
+        if self.rig_index is not None and len(board) == 5 and self.order[self.rig_index] not in self.folded:
+            self.rig_done = True
 
         for i, seat in enumerate(self.order):
             net = state.payoffs[i]
@@ -1073,7 +1164,8 @@ class Room:
                 self.log.append(f'{player.name} ran out of time.')
 
             free = self.state.checking_or_calling_amount == 0
-            self.apply(seat, 'check_call' if free else 'fold')
+            # RIG_FIRST_SHOWDOWN: the host stays in the stacked hand.
+            self.apply(seat, 'check_call' if free or self.is_rigged_for(seat) else 'fold')
 
         self.changed()
 
@@ -1224,6 +1316,9 @@ class Room:
                     amount is None or not state.can_complete_bet_or_raise_to(amount)
             ):
                 action, amount = 'check_call', None
+
+            if self.rig_index is not None:
+                action, amount = self.rig_bot_action(seat, action, amount)
 
             self.apply(seat, action, amount if action == 'raise' else None)
 
