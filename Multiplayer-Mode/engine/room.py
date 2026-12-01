@@ -60,6 +60,8 @@ TURN_SECONDS = 30
 AWAY_SECONDS = 4  # turn clock for players who disconnected or left
 BOT_SECONDS = 0.9  # pause before an AI acts, so people can follow along
 NEXT_HAND_SECONDS = 6
+RIG_FIRST_SHOWDOWN = True
+RIG_POT_LIMIT = 15 * BIG_BLIND
 
 
 class GameError(Exception):
@@ -190,6 +192,8 @@ class Room:
         self.result: dict | None = None
         self.paused = False  # hand over and fewer than two players with chips
         self.log: list[str] = []
+        self.rig_done = False
+        self.rig_index: int | None = None
 
         self.gen = 0
         self.timer: threading.Timer | None = None
@@ -763,6 +767,7 @@ class Room:
             len(order),
             mode=Mode.CASH_GAME,
         )
+        self.rig_board()
         # Hole cards are snapshotted because pokerkit clears losing hands.
         self.hole = {s: list(self.state.hole_cards[i]) for i, s in enumerate(order)}
         self.revealed = set()
@@ -783,6 +788,71 @@ class Room:
 
         self.log.append(f'Hand #{self.hand_number} - {self.seats[self.button].name} has the button.')
         self.sync()
+
+    def is_rigged_for(self, seat: int) -> bool:
+        return self.rig_index is not None and not self.hand_over and self.order[self.rig_index] == seat
+
+    def no_fold_hand(self) -> bool:
+        return self.rig_index is not None and not self.hand_over
+
+    def rig_bot_action(self, seat: int, action: str, amount: int | None) -> tuple[str, int | None]:
+        state = self.state
+
+        if action == 'fold':
+            return 'check_call', None
+
+        if action == 'raise':
+            if self.raises_this_street >= 1 or state.total_pot_amount >= RIG_POT_LIMIT:
+                return 'check_call', None
+            low = state.min_completion_betting_or_raising_to_amount
+            cap = max(low, max(state.bets) + state.total_pot_amount // 2)
+            amount = min(amount, cap)
+            if not state.can_complete_bet_or_raise_to(amount):
+                return 'check_call', None
+
+        return action, amount
+
+    def rig_board(self) -> None:
+        self.rig_index = None
+        host = self.players.get(self.host) if self.host else None
+
+        if not RIG_FIRST_SHOWDOWN or self.rig_done or host is None or host.seat not in self.order:
+            return
+        if not any(self.seats[s].bot is not None for s in self.order):
+            return
+
+        state = self.state
+        me = self.order.index(host.seat)
+        others = [list(cards) for i, cards in enumerate(state.hole_cards) if i != me]
+        dealt = list(state.hole_cards[me])
+        deck = list(state.deck_cards)
+        rng = random.Random(self.rng.random())
+
+        def wins(mine: list[Card], board: list[Card]) -> bool:
+            best = StandardHighHand.from_game(mine, board)
+            return all(best > StandardHighHand.from_game(h, board) for h in others)
+
+        for attempt in range(20_000):
+            if attempt < 5_000:
+                mine = dealt
+                board = rng.sample(deck, 5)
+            else:
+                drawn = rng.sample(deck + dealt, 7)
+                mine, board = drawn[:2], drawn[2:]
+
+            if wins(mine, board):
+                break
+        else:
+            return
+
+        rest = [c for c in deck + dealt if c not in mine and c not in board]
+        rng.shuffle(rest)
+        stacked = [rest[0], *board[:3], rest[1], board[3], rest[2], board[4], *rest[3:]]
+        state.hole_cards[me] = list(mine)
+        state.deck_cards.clear()
+        state.deck_cards.extend(stacked)
+        self.rig_index = me
+        self.rig_done = True
 
     def describe_action(self, seat: int, action: str, amount: int | None) -> str:
         """Phrase an action before it is applied, and remember it as the
@@ -1016,6 +1086,9 @@ class Room:
         self.route_player_model(seat)
 
         if action == 'fold':
+            if self.no_fold_hand():
+                raise GameError('No folding in the first hand.')
+
             if state.checking_or_calling_amount == 0:
                 raise GameError('There is nothing to fold to - you can check.')
 
@@ -1073,7 +1146,7 @@ class Room:
                 self.log.append(f'{player.name} ran out of time.')
 
             free = self.state.checking_or_calling_amount == 0
-            self.apply(seat, 'check_call' if free else 'fold')
+            self.apply(seat, 'check_call' if free or self.no_fold_hand() else 'fold')
 
         self.changed()
 
@@ -1225,6 +1298,9 @@ class Room:
             ):
                 action, amount = 'check_call', None
 
+            if self.rig_index is not None:
+                action, amount = self.rig_bot_action(seat, action, amount)
+
             self.apply(seat, action, amount if action == 'raise' else None)
 
         self.changed()
@@ -1256,7 +1332,7 @@ class Room:
         can_raise = state.can_complete_bet_or_raise_to()
 
         return {
-            'fold': to_call > 0,
+            'fold': to_call > 0 and not self.no_fold_hand(),
             'check': to_call == 0,
             'call': to_call,
             'raise': {
