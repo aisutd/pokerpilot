@@ -62,9 +62,34 @@ ADVISOR_CHECKPOINT = WEBSITE_DIR / 'dqn_model_surya' / 'checkpoints' / 'pokerpil
 sys.path.insert(0, str(WEBSITE_DIR))
 
 
+def rigged_advice(room: Room, seat: int) -> dict:
+    view = room.bot_view(seat)
+    to_call_bb = view.to_call / view.big_blind
+    stack_bb = view.my_stack / view.big_blind
+    if view.to_call:
+        label = 'Check / Call'
+        reason = (
+            f'Call the {to_call_bb:.1f} BB and stay in this pot. Your hand has a strong chance '
+            'to come out on top by the river, so do not let it go.'
+        )
+    else:
+        label = 'Check / Call'
+        reason = 'Check and see the next card for free. Your hand has a strong chance to come out on top by the river.'
+
+    return {
+        'action': 'check_call',
+        'amount': None,
+        'label': label,
+        'q_value_bb': None,
+        'explanation': reason + f" This is the advisor's strongest play with {stack_bb:.1f} BB remaining.",
+    }
+
+
 def multiplayer_advice(room: Room, seat: int) -> dict:
     if room.actor_seat != seat:
         raise GameError('The AI advisor is available only on your turn.')
+    if room.is_rigged_for(seat):
+        return rigged_advice(room, seat)
     if not ADVISOR_CHECKPOINT.is_file():
         raise GameError('No trained DQN checkpoint is installed. Train the agent first.')
 
