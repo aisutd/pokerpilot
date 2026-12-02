@@ -20,13 +20,15 @@ from pathlib import Path
 os.environ.setdefault('OMP_NUM_THREADS', '1')
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, redirect, request, send_from_directory, session, url_for
+from flask import Flask, g, jsonify, redirect, request, send_from_directory, session, url_for
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR))
 load_dotenv(ROOT_DIR / '.env')
 load_dotenv(ROOT_DIR / 'backend' / '.env')
 from backend.auth_routes import get_user, register_auth, require_auth, require_csrf  # noqa: E402
+
+from backend.gameplay_store import GameplayRecorder
 
 from engine.bots import DIFFICULTIES
 from engine.game import HUMAN_SEAT, GameError, Table
@@ -83,13 +85,25 @@ def prune() -> None:
 
     now = time.time()
 
+    def can_evict(key):
+        table = matches[key][0]
+        if not table.lock.acquire(blocking=False):
+            return False
+        try:
+            return table.gameplay is None or table.gameplay.flush()
+        finally:
+            table.lock.release()
+
     for key, (_, seen) in list(matches.items()):
-        if now - seen > IDLE_SECONDS:
+        if now - seen > IDLE_SECONDS and can_evict(key):
             del matches[key]
             match_chat_rooms.pop(key, None)
 
     while len(matches) >= MAX_MATCHES:
-        oldest = min(matches, key=lambda key: matches[key][1])
+        candidates = sorted(matches, key=lambda key: matches[key][1])
+        oldest = next((key for key in candidates if can_evict(key)), None)
+        if oldest is None:
+            raise GameError('The server is busy saving games. Try again later.')
         del matches[oldest]
         match_chat_rooms.pop(oldest, None)
 
@@ -102,6 +116,8 @@ def current_match() -> Table:
 
         if entry is None:
             raise GameError('No game in progress. Pick a difficulty to start.')
+        if entry[0].gameplay is not None and str(entry[0].gameplay.owner_id) != str(g.auth_user['id']):
+            raise GameError('No game in progress for this account.')
 
         matches[match_id] = (entry[0], time.time())
 
@@ -182,8 +198,9 @@ def new_match():
     if model not in OPPONENT_MODELS:
         raise GameError(f'AI model must be one of: {", ".join(OPPONENT_MODELS)}.')
 
-    match = Table(difficulty, model=model)
     match_id = secrets.token_urlsafe(16)
+    match = Table(difficulty, model=model,
+                  gameplay=GameplayRecorder('single-player', owner_id=g.auth_user['id']))
 
     with matches_lock:
         prune()
@@ -193,6 +210,7 @@ def new_match():
     session['match_id'] = match_id
 
     with match.lock:
+        match.gameplay.flush()
         return jsonify(match.response())
 
 
@@ -205,6 +223,8 @@ def state():
     match = current_match()
 
     with match.lock:
+        if match.gameplay is not None:
+            match.gameplay.flush()
         return jsonify({'frames': [], 'view': match.view()})
 
 
@@ -288,6 +308,8 @@ def action():
 
     with match.lock:
         match.human_action(kind, amount)
+        if match.gameplay is not None:
+            match.gameplay.flush()
 
         return jsonify(match.response())
 
@@ -300,6 +322,8 @@ def next_hand():
 
     with match.lock:
         match.next_hand()
+        if match.gameplay is not None:
+            match.gameplay.flush()
 
         return jsonify(match.response())
 

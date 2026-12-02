@@ -112,7 +112,8 @@ class Seat:
 
 
 class Table:
-    def __init__(self, difficulty: str, seed: int | None = None, model: str = 'mixed') -> None:
+    def __init__(self, difficulty: str, seed: int | None = None, model: str = 'mixed', *, gameplay=None) -> None:
+        self.gameplay = gameplay
         # Imported here because opponent_models imports this module.
         from .opponent_models import OPPONENT_MODELS, ModelUnavailable, create_opponent
 
@@ -209,6 +210,10 @@ class Table:
 
         self.order = order
         self.hand_number += 1
+        if self.gameplay is not None:
+            users = {HUMAN_SEAT: self.gameplay.owner_id} if HUMAN_SEAT in order else {}
+            self.gameplay.begin(self.hand_number, 'pve', users,
+                                {s: self.seats[s].stack for s in order})
         self.state = NoLimitTexasHoldem.create_state(
             tuple(Automation),
             True,
@@ -344,6 +349,8 @@ class Table:
 
     def finish_hand(self) -> None:
         state = self.state
+        if self.gameplay is not None:
+            self.gameplay.finish(state, self.order)
 
         for i, seat in enumerate(self.order):
             self.seats[seat].stack = state.stacks[i]
@@ -468,6 +475,8 @@ class Table:
         else:
             raise GameError(f'Unknown action: {action!r}')
 
+        event = (self.gameplay.capture(state, self.order, seat, action, amount)
+                 if self.gameplay is not None else None)
         self.track(seat, action)
         if seat != HUMAN_SEAT and seat in self.mixed_routing:
             action_signal = {
@@ -485,6 +494,8 @@ class Table:
         else:
             state.complete_bet_or_raise_to(amount)
 
+        if self.gameplay is not None:
+            self.gameplay.accept(event)
         self.sync()
         self.snapshot()
 

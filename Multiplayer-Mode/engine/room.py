@@ -177,6 +177,7 @@ class Room:
         # only people in this room can read or post in its chat.
         self.chat_room = secrets.token_urlsafe(24)
         self.leaderboard_game_id = secrets.token_urlsafe(24)
+        self.gameplay = None  # configured only by the authenticated server
         self.pending_round_results: list[dict[str, str | int]] = []
         self.on_results_ready: Callable[[], None] | None = None
 
@@ -447,7 +448,7 @@ class Room:
                 traceback.print_exc()
                 self.changed()
 
-            if self.pending_round_results:
+            if self.pending_round_results or (self.gameplay is not None and self.gameplay.pending):
                 on_results_ready = self.on_results_ready
 
         if on_results_ready is not None:
@@ -757,6 +758,15 @@ class Room:
         self.order = order
         self.dealt = {s: self.seats[s] for s in order}
         self.hand_number += 1
+        if self.gameplay is not None:
+            users = {}
+            for s in order:
+                token = self.seats[s].token
+                player = self.players.get(token) if token else None
+                if player is not None and player.account_id is not None:
+                    users[s] = player.account_id
+            self.gameplay.begin(self.hand_number, self.mode, users,
+                                {s: self.seats[s].stack for s in order})
         self.state = NoLimitTexasHoldem.create_state(
             tuple(Automation),
             True,
@@ -937,6 +947,8 @@ class Room:
 
     def finish_hand(self) -> None:
         state = self.state
+        if self.gameplay is not None:
+            self.gameplay.finish(state, self.order)
 
         for i, seat in enumerate(self.order):
             self.seats[seat].stack = state.stacks[i]
@@ -1081,7 +1093,7 @@ class Room:
         self.seats[seat].passive_score = round(score, 3)
         return model
 
-    def apply(self, seat: int, action: str, amount: int | None = None) -> None:
+    def apply(self, seat: int, action: str, amount: int | None = None, *, is_timeout: bool = False) -> None:
         state = self.state
         self.route_player_model(seat)
 
@@ -1103,6 +1115,8 @@ class Room:
         else:
             raise GameError(f'Unknown action: {action!r}')
 
+        event = (self.gameplay.capture(state, self.order, seat, action, amount, is_timeout)
+                 if self.gameplay is not None else None)
         self.track(seat, action)
         self.log.append(self.describe_action(seat, action, amount))
         self.route_player_model(seat, action)
@@ -1114,6 +1128,8 @@ class Room:
         else:
             state.complete_bet_or_raise_to(amount)
 
+        if self.gameplay is not None:
+            self.gameplay.accept(event)
         self.sync()
 
     def act(self, token: str, action: object, amount: object = None) -> None:
@@ -1146,7 +1162,7 @@ class Room:
                 self.log.append(f'{player.name} ran out of time.')
 
             free = self.state.checking_or_calling_amount == 0
-            self.apply(seat, 'check_call' if free or self.no_fold_hand() else 'fold')
+            self.apply(seat, 'check_call' if free or self.no_fold_hand() else 'fold', is_timeout=True)
 
         self.changed()
 
