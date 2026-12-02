@@ -35,6 +35,7 @@ from backend.auth_routes import (  # noqa: E402
 
 from engine.room import GameError, Room
 from leaderboard_store import LeaderboardStore
+from backend.gameplay_store import GameplayRecorder
 
 STATIC_DIR = Path(__file__).parent / 'static'
 CARD_ASSET_DIR = ROOT_DIR / 'Assets' / 'Cards'
@@ -179,7 +180,7 @@ def prune() -> None:
 
     for code, room in list(rooms.items()):
         with room.lock:
-            if room.pending_round_results:
+            if room.pending_round_results or (room.gameplay is not None and room.gameplay.pending):
                 continue
 
             idle = room.idle_since is not None and now - room.idle_since > IDLE_SECONDS
@@ -214,9 +215,10 @@ def register_leaderboard_player(user: dict) -> None:
 
 def persist_room_results(room: Room, *, required: bool = False) -> bool:
     with room.lock:
+        gameplay_ok = room.gameplay is None or room.gameplay.flush()
         pending = list(room.pending_round_results)
         if not pending:
-            return True
+            return gameplay_ok
 
         by_player: dict[str, dict[int, int]] = {}
         for result in pending:
@@ -241,14 +243,14 @@ def persist_room_results(room: Room, *, required: bool = False) -> bool:
             return False
 
         del room.pending_round_results[:len(pending)]
-        return True
+        return gameplay_ok
 
 
 def persist_all_room_results(*, required: bool = False) -> bool:
     with rooms_lock:
         current_rooms = list(rooms.values())
 
-    return all(persist_room_results(room, required=required) for room in current_rooms)
+    return all([persist_room_results(room, required=required) for room in current_rooms])
 
 
 def player_belongs_to_user(player, user) -> bool:
@@ -447,6 +449,7 @@ def create_room():
             code = ''.join(secrets.choice(CODE_LETTERS) for _ in range(CODE_LENGTH))
 
         room = Room(code)
+        room.gameplay = GameplayRecorder(code)
         room.on_results_ready = lambda: persist_room_results(room)
         token = room.join(payload.get('name') or g.auth_user['username'], account_id=g.auth_user['id'])
         rooms[code] = room
@@ -569,7 +572,7 @@ def play(ws):
         persist_room_results(room)
         room.disconnect(ws)
 
-        if room.empty and not room.pending_round_results:
+        if room.empty and not room.pending_round_results and not (room.gameplay is not None and room.gameplay.pending):
             with rooms_lock:
                 if rooms.get(room.code) is room:
                     room.close()
